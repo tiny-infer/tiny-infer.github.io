@@ -1,0 +1,2318 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="A 20-post hands-on course: build, explain, and debug a distributed LLM inference engine.">
+      
+      
+      
+        <link rel="canonical" href="https://tiny-infer.github.io/post12/">
+      
+      
+        <link rel="prev" href="../post11/">
+      
+      
+        <link rel="next" href="../post13/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>12. Failures & Stream Recovery - tiny-infer</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Source+Serif+4:300,300i,400,400i,700,700i%7CRed+Hat+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Source Serif 4";--md-code-font:"Red Hat Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../stylesheets/tiny-infer.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  <!-- Keep this study guide out of search engines; it is shared by link only. -->
+  <meta name="robots" content="noindex, nofollow">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#post-12-failures-heartbeats-timeouts-retries-idempotency-backpressure" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="tiny-infer" class="md-header__button md-logo" aria-label="tiny-infer" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 19v-3h8v3zm-4.5-6L2.47 7h4.24l4.96 4.95c.58.59.58 1.55 0 2.12L6.74 19H2.5z"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            tiny-infer
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              12. Failures & Stream Recovery
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <div class="ti-runhead" aria-hidden="true">Post 12 of 20  ·  Phase 3: Distributed Serving</div><form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="tiny-infer" class="md-nav__button md-logo" aria-label="tiny-infer" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 19v-3h8v3zm-4.5-6L2.47 7h4.24l4.96 4.95c.58.59.58 1.55 0 2.12L6.74 19H2.5z"/></svg>
+
+    </a>
+    tiny-infer
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Home
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Setup (Windows, macOS, Linux)
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../labs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      How the Labs Work
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Phase 1: How One Request Works
+    
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    
+      Phase 1: How One Request Works
+    
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post01/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">1.</span>Request Lifecycle
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post02/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">2.</span>Inference by Hand
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post03/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">3.</span>Prefill, Decode & KV Cache
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Phase 2: Single-Node Engine
+    
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    
+      Phase 2: Single-Node Engine
+    
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post04/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">4.</span>HTTP, Async & Streaming
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post05/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">5.</span>Processes, Threads & GIL
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post06/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">6.</span>Queues & Continuous Batching
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post07/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">7.</span>Scheduling & Preemption
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post08/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">8.</span>PagedAttention & Prefix Cache
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post09/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">9.</span>Measuring & Prometheus
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Phase 3: Distributed Serving
+    
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    
+      Phase 3: Distributed Serving
+    
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post10/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">10.</span>Sockets, RPC & gRPC
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post11/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">11.</span>Multi-Worker & Cache Routing
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">12.</span>Failures & Stream Recovery
+    
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">12.</span>Failures & Stream Recovery
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-the-problem" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">1.</span>The Problem
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-intuition" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">2.</span>Intuition
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-how-it-really-works" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">3.</span>How It Really Works
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-math-where-it-matters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">4.</span>Math Where It Matters
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">5.</span>Code
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-trade-offs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">6.</span>Trade-offs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-how-real-systems-do-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">7.</span>How Real Systems Do It
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-break-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">8.</span>Break It
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-exercises" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">9.</span>Exercises
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="9.Exercises">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#easy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Easy
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#medium" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Medium
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#hard" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hard
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#challenge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Challenge
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-add-to-mini-infer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">10.</span>Add to mini-infer
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="10.Add to mini-infer">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#full-source-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Full source code
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11-interview-corner" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">11.</span>Interview Corner
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#12-recap" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">12.</span>Recap
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post13/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">13.</span>Replication & Consistency
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Phase 4: GPUs & Scale-Out
+    
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    
+      Phase 4: GPUs & Scale-Out
+    
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post14/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">14.</span>GPU Architecture & Roofline
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post15/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">15.</span>CUDA from Zero
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post16/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">16.</span>Triton & FlashAttention
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post17/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">17.</span>Quantization & Speculative Decoding
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post18/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">18.</span>Parallelism & Disaggregation
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Phase 5: Production & Interviews
+    
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    
+      Phase 5: Production & Interviews
+    
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post19/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">19.</span>Docker, Kubernetes & Autoscaling
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post20/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">20.</span>Final System Design & Interview
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-the-problem" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">1.</span>The Problem
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-intuition" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">2.</span>Intuition
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-how-it-really-works" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">3.</span>How It Really Works
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-math-where-it-matters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">4.</span>Math Where It Matters
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">5.</span>Code
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-trade-offs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">6.</span>Trade-offs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-how-real-systems-do-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">7.</span>How Real Systems Do It
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-break-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">8.</span>Break It
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-exercises" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">9.</span>Exercises
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="9.Exercises">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#easy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Easy
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#medium" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Medium
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#hard" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hard
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#challenge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Challenge
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-add-to-mini-infer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">10.</span>Add to mini-infer
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="10.Add to mini-infer">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#full-source-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Full source code
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11-interview-corner" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">11.</span>Interview Corner
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#12-recap" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">12.</span>Recap
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="post-12-failures-heartbeats-timeouts-retries-idempotency-backpressure"><span class="ti-sr">Post 12: </span>Failures — Heartbeats, Timeouts, Retries, Idempotency, Backpressure<a class="headerlink" href="#post-12-failures-heartbeats-timeouts-retries-idempotency-backpressure" title="Permanent link">&para;</a></h1><p class="ti-meta"><span class="ti-pos">Post 12 of 20  ·  Phase 3: Distributed Serving</span><span>Lab 12 · hands-on version coming</span><span>about 13 min read</span></p>
+<h2 id="1-the-problem" class="ti-num"><span class="ti-secnum">1.</span>The Problem<a class="headerlink" href="#1-the-problem" title="Permanent link">&para;</a></h2>
+<p>In a distributed cluster, hardware fails constantly. A GPU throws an ECC (Error-Correcting Code) memory fault, a worker runs out of RAM and gets killed by the OS OOM-killer, or a network switch drops packets.</p>
+<p>Now trace what happens when <strong>Worker 1 crashes halfway through a streamed answer</strong>—after the user has already received tokens <code>0</code> and <code>1</code> (<code>"tok0 tok1"</code>) on their screen:</p>
+<ol>
+<li><strong>If you have no retries:</strong> The user's stream dies mid-sentence.</li>
+<li><strong>If you naively retry the original prompt on Worker 2:</strong> Worker 2 starts from token 0 and streams <code>"tok0 tok1 tok2..."</code>—so the user sees garbled duplicate text: <code>"tok0 tok1tok0 tok1 tok2..."</code>!</li>
+<li><strong>Why idempotency keys alone do NOT solve this:</strong> An <strong>idempotency key</strong> (a unique client-generated ID ensuring a non-streaming request is executed at most once) protects against duplicate billing or duplicate DB writes <em>before</em> a response starts. Once bytes have already been flushed over SSE to the client, an idempotency key on Worker 2 has no idea what Worker 1 already sent to the user—because Worker 1 is dead!</li>
+</ol>
+<p>Production distributed inference needs five coordinated defenses: <strong>heartbeats</strong>, <strong>timeouts</strong>, <strong>idempotency</strong> (for non-streaming), <strong>mid-stream prompt-continuation recovery</strong> (for streaming), and <strong>backpressure</strong>.</p>
+<h2 id="2-intuition" class="ti-num"><span class="ti-secnum">2.</span>Intuition<a class="headerlink" href="#2-intuition" title="Permanent link">&para;</a></h2>
+<p>Think of a live radio announcer reading a 10-page speech on air:</p>
+<ul>
+<li><strong>Heartbeats:</strong> A studio producer checks every 2 seconds that the announcer's mic light is still green. If 5 seconds pass with silence (TTL expired), the producer marks Booth 1 dead.</li>
+<li><strong>Idempotency (recorded podcast):</strong> If you are recording a podcast to upload later, and Booth 1's mic fails before upload, you can discard the file and re-record cleanly from page 1 using the same episode ID.</li>
+<li><strong>Mid-stream recovery (live broadcast):</strong> The audience <em>already heard</em> paragraphs 1 and 2 live on the radio! When Booth 1's mic dies, you cannot tell Booth 2 to start reading from paragraph 1—the listeners would hear paragraphs 1 and 2 twice! Instead, the producer hands Booth 2 the transcript of <em>the original script plus paragraphs 1 and 2</em> and says: <strong>"Pick up seamlessly at paragraph 3."</strong></li>
+<li><strong>Backpressure:</strong> When the studio switchboard is full, play a fast busy signal (<code>HTTP 503</code>) instead of putting 10,000 callers on infinite hold until the switchboard melts.</li>
+</ul>
+<p><strong>Where this analogy stops being true:</strong></p>
+<ul>
+<li><strong>Temperature &gt; 0 changes the continuation distribution slightly.</strong> Even if Worker 2 prefills <code>original_prompt + emitted_tokens_so_far</code>, floating-point rounding or random sampling (<code>temperature &gt; 0</code>) means Worker 2's continuation from token <span class="arithmatex">\(k\)</span> onward is seamless and coherent, though not bit-for-bit identical to what Worker 1 <em>would</em> have sampled. With greedy decoding (<code>temperature = 0</code>), it is usually identical!</li>
+</ul>
+<h2 id="3-how-it-really-works" class="ti-num"><span class="ti-secnum">3.</span>How It Really Works<a class="headerlink" href="#3-how-it-really-works" title="Permanent link">&para;</a></h2>
+<pre class="mermaid"><code>sequenceDiagram
+    participant U as "User (SSE Client)"
+    participant R as "Router (stream_with_midstream_recovery)"
+    participant W1 as "Worker 1 (Primary)"
+    participant W2 as "Worker 2 (Backup)"
+
+    U-&gt;&gt;R: "POST /v1/generate (prompt='Explain...', max_tokens=6)"
+    R-&gt;&gt;W1: "Generate(prompt='Explain...', max_tokens=6, start_index=0)"
+    W1--&gt;&gt;R: "tok0"
+    R--&gt;&gt;U: "tok0"
+    W1--&gt;&gt;R: "tok1"
+    R--&gt;&gt;U: "tok1"
+    W1--xR: "gRPC UNAVAILABLE (Worker 1 crashed!)"
+    Note over R: "Router buffers emitted=['tok0', ' tok1'] (2 tokens sent)"
+    R-&gt;&gt;W2: "Generate(prompt='Explain...tok0 tok1', max_tokens=4, start_index=2)"
+    W2--&gt;&gt;R: "tok2, tok3, tok4, tok5"
+    R--&gt;&gt;U: "tok2, tok3, tok4, tok5 (zero duplicates!)"</code></pre>
+<p>Look closely at the five building blocks in <code>mini_infer/distributed/health.py</code>:</p>
+<ol>
+<li><strong>Heartbeats with TTL leases (<code>HeartbeatTracker</code>):</strong> Each healthy worker sends a lightweight heartbeat every 1–2 seconds. The router considers a worker alive only if <code>(now - last_seen) &lt;= ttl_s</code>. Missed heartbeats automatically remove the worker from the routing pool.</li>
+<li><strong>Timeouts:</strong> Every gRPC call carries a strict <code>timeout_s</code>. Note: for streaming RPCs, use an <strong>inter-token idle timeout</strong> (say 5 seconds between tokens) rather than a tiny total-request timeout, so a healthy 2,000-token stream does not get killed at second 30.</li>
+<li><strong>Idempotency keys (<code>IdempotencyStore</code>):</strong> For non-streaming requests (<code>stream=False</code>), if a network glitch drops the response <em>after</em> the worker finished, the client retries with the same <code>Idempotency-Key</code> header. The router returns the cached result instead of charging the user twice.</li>
+<li><strong>Mid-stream crash recovery (<code>stream_with_midstream_recovery</code>):</strong><ul>
+<li>The router records every token chunk it flushes to the client (<code>emitted_chunks</code>, <code>emitted_text_parts</code>).</li>
+<li>If the active worker raises <code>grpc.RpcError</code> mid-stream after emitting <span class="arithmatex">\(k\)</span> tokens, the router does <strong>not</strong> replay the original prompt from scratch.</li>
+<li>Instead, it picks a healthy backup worker and sends:<ul>
+<li><code>resume_prompt = original_prompt + "".join(emitted_text_parts)</code></li>
+<li><code>remaining_max_tokens = max_tokens - k</code></li>
+<li><code>start_index = k</code></li>
+</ul>
+</li>
+<li>The backup worker prefills <code>resume_prompt</code> (fast!), continues decoding from token <span class="arithmatex">\(k\)</span>, and the client sees an unbroken, duplicate-free stream!</li>
+</ul>
+</li>
+<li><strong>Backpressure (<code>BackpressureGate</code>):</strong> Caps total in-flight requests (<code>max_in_flight</code>). Excess traffic fails fast with <code>OverloadedError</code> (<code>HTTP 503 Service Unavailable</code>) + <code>Retry-After</code> header rather than triggering a retry storm that collapses the whole cluster.</li>
+</ol>
+<h2 id="4-math-where-it-matters" class="ti-num"><span class="ti-secnum">4.</span>Math Where It Matters<a class="headerlink" href="#4-math-where-it-matters" title="Permanent link">&para;</a></h2>
+<p><strong>Retry storm amplification (why naive retries without jitter/backpressure kill clusters):</strong></p>
+<p>Suppose a cluster at 100% capacity receives <span class="arithmatex">\(\lambda\)</span> requests/s, and each overloaded request fails and triggers <span class="arithmatex">\(r\)</span> immediate retries across the client SDK and router:</p>
+<div class="arithmatex">\[\lambda_{\text{effective}} = \lambda \cdot (1 + r)\]</div>
+<p>If every client retries <span class="arithmatex">\(r = 3\)</span> times immediately, effective load jumps <strong>4x</strong> (<span class="arithmatex">\(\lambda \to 4\lambda\)</span>) at the exact moment the cluster is already overloaded—locking the cluster in a death spiral even after the original traffic spike ends!</p>
+<p><strong>Fix:</strong> Combine <strong>exponential backoff with jitter</strong> (<span class="arithmatex">\(\text{delay} = \text{random}(0, \min(\text{cap}, \text{base} \cdot 2^{\text{attempt}}))\)</span>), a <strong>retry budget</strong> (never retry more than 10% of total traffic), and <strong>backpressure (<code>HTTP 503</code>)</strong>.</p>
+<h2 id="5-code" class="ti-num"><span class="ti-secnum">5.</span>Code<a class="headerlink" href="#5-code" title="Permanent link">&para;</a></h2>
+<p>Look at <code>stream_with_midstream_recovery</code> in <code>mini_infer/distributed/health.py</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">stream_with_midstream_recovery</span><span class="p">(</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>    <span class="n">clients</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">WorkerGRPCClient</span><span class="p">],</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>    <span class="n">request_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>    <span class="n">prompt</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>    <span class="n">max_tokens</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>    <span class="n">timeout_s</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">5.0</span><span class="p">,</span>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>    <span class="n">emitted_chunks</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>    <span class="n">emitted_text_parts</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>    <span class="k">for</span> <span class="n">client</span> <span class="ow">in</span> <span class="n">clients</span><span class="p">:</span>
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>        <span class="n">remaining</span> <span class="o">=</span> <span class="n">max_tokens</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">emitted_chunks</span><span class="p">)</span>
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>        <span class="k">if</span> <span class="n">remaining</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>            <span class="k">return</span>
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>        <span class="n">resume_prompt</span> <span class="o">=</span> <span class="n">prompt</span> <span class="o">+</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">emitted_text_parts</span><span class="p">)</span>
+<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>        <span class="k">try</span><span class="p">:</span>
+<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>            <span class="k">for</span> <span class="n">chunk</span> <span class="ow">in</span> <span class="n">client</span><span class="o">.</span><span class="n">stream_generate</span><span class="p">(</span>
+<a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a>                <span class="n">request_id</span><span class="o">=</span><span class="n">request_id</span><span class="p">,</span>
+<a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a>                <span class="n">prompt</span><span class="o">=</span><span class="n">resume_prompt</span><span class="p">,</span>
+<a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a>                <span class="n">max_tokens</span><span class="o">=</span><span class="n">remaining</span><span class="p">,</span>
+<a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a>                <span class="n">start_index</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">emitted_chunks</span><span class="p">),</span>
+<a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a>                <span class="n">timeout_s</span><span class="o">=</span><span class="n">timeout_s</span><span class="p">,</span>
+<a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a>            <span class="p">):</span>
+<a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a>                <span class="n">emitted_chunks</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">chunk</span><span class="p">)</span>
+<a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a>                <span class="n">emitted_text_parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">chunk</span><span class="p">[</span><span class="s2">"text"</span><span class="p">])</span>
+<a id="__codelineno-0-26" name="__codelineno-0-26" href="#__codelineno-0-26"></a>                <span class="k">yield</span> <span class="n">chunk</span>
+<a id="__codelineno-0-27" name="__codelineno-0-27" href="#__codelineno-0-27"></a>            <span class="k">return</span>
+<a id="__codelineno-0-28" name="__codelineno-0-28" href="#__codelineno-0-28"></a>        <span class="k">except</span> <span class="n">grpc</span><span class="o">.</span><span class="n">RpcError</span><span class="p">:</span>
+<a id="__codelineno-0-29" name="__codelineno-0-29" href="#__codelineno-0-29"></a>            <span class="k">continue</span>
+<a id="__codelineno-0-30" name="__codelineno-0-30" href="#__codelineno-0-30"></a>
+<a id="__codelineno-0-31" name="__codelineno-0-31" href="#__codelineno-0-31"></a>    <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"All workers failed for </span><span class="si">{</span><span class="n">request_id</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</code></pre></div>
+<p><strong>Observed test output (tested in Python 3.11 with real localhost TCP gRPC servers, where <code>w-primary</code> aborts with <code>grpc.StatusCode.UNAVAILABLE</code> after emitting 2 of 6 tokens, and <code>w-backup</code> seamlessly finishes tokens 2..5):</strong></p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>PASSED: tests/test_post12_failures.py::test_heartbeats_backpressure_and_idempotency
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>PASSED: tests/test_post12_failures.py::test_midstream_worker_crash_resumes_without_duplicate_tokens
+</code></pre></div>
+<p>In the test, the client received exact token indices <code>[0, 1, 2, 3, 4, 5]</code> from workers <code>["w-primary", "w-primary", "w-backup", "w-backup", "w-backup", "w-backup"]</code> with zero duplicate tokens!</p>
+<h2 id="6-trade-offs" class="ti-num"><span class="ti-secnum">6.</span>Trade-offs<a class="headerlink" href="#6-trade-offs" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Defense</th>
+<th style="text-align: left;">What you gain</th>
+<th style="text-align: left;">What you pay</th>
+<th style="text-align: left;">When not to use it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Mid-stream prompt continuation</td>
+<td style="text-align: left;">Seamless failover with zero duplicate tokens</td>
+<td style="text-align: left;">Extra prefill latency blip on backup worker (re-prefilling <code>prompt + emitted</code>); slight sampling drift if <code>temp &gt; 0</code></td>
+<td style="text-align: left;">Strict bit-for-bit reproducible pipelines (fail fast and let caller retry whole prompt)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Tight heartbeat TTL (e.g., 2s)</td>
+<td style="text-align: left;">Fast dead-worker detection</td>
+<td style="text-align: left;">False positives during brief GC pauses or network blips</td>
+<td style="text-align: left;">Noisy networks without multi-miss confirmation (require 3 missed beats)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Backpressure (<code>503</code>)</td>
+<td style="text-align: left;">Protects latency for admitted users; stops OOM cascades</td>
+<td style="text-align: left;">Rejects excess traffic visibly</td>
+<td style="text-align: left;">Never skip backpressure in production!</td>
+</tr>
+</tbody>
+</table>
+<h2 id="7-how-real-systems-do-it" class="ti-num"><span class="ti-secnum">7.</span>How Real Systems Do It<a class="headerlink" href="#7-how-real-systems-do-it" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>vLLM V1 Fault Tolerance:</strong> Look at <a href="https://github.com/vllm-project/vllm/blob/main/vllm/v1/engine/async_llm.py"><code>vllm/v1/engine/async_llm.py</code></a>: <code>AsyncLLM.check_admission()</code> checks <code>self.engine_core.engine_status</code> and raises <code>EngineFaultedError</code> / <code>QueueOverflowError</code> (mapped to HTTP <code>503</code>), and <code>check_health_generate()</code> runs a real forward-pass probe (not just an HTTP ping!) to catch wedged GPU kernels.</li>
+<li><strong>Production API gateways (Baseten, OpenAI, Anthropic, Ray Serve):</strong> Buffer emitted token IDs (not just text, to avoid retokenization boundary mismatches!) at the router layer so mid-stream worker restarts can resume cleanly on a healthy replica.</li>
+</ul>
+<h2 id="8-break-it" class="ti-num"><span class="ti-secnum">8.</span>Break It<a class="headerlink" href="#8-break-it" title="Permanent link">&para;</a></h2>
+<p><strong>Bug:</strong> In <code>stream_with_midstream_recovery</code>, change <code>start_index=len(emitted_chunks)</code> and <code>remaining = max_tokens - len(emitted_chunks)</code> to <code>start_index=0</code> and <code>max_tokens=max_tokens</code> (naive retry). When <code>w-primary</code> crashes after 2 tokens, <code>w-backup</code> sends 6 fresh tokens starting at <code>tok0</code>—so the client receives <strong>8 tokens</strong> (<code>tok0 tok1tok0 tok1 tok2 tok3 tok4 tok5</code>) with duplicated text!</p>
+<p><strong>Fix:</strong> Track exact emitted tokens at the router, append them to the prompt, and request only <code>remaining = max_tokens - len(emitted)</code> tokens from the backup worker.</p>
+<h2 id="9-exercises" class="ti-num"><span class="ti-secnum">9.</span>Exercises<a class="headerlink" href="#9-exercises" title="Permanent link">&para;</a></h2>
+<h3 id="easy">Easy<a class="headerlink" href="#easy" title="Permanent link">&para;</a></h3>
+<p><strong>1. <em>(Conceptual)</em> Explain in two sentences why an idempotency key alone cannot fix a worker crashing halfway through an SSE stream.</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Where have tokens <code>0..k-1</code> already gone?</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p>Tokens <code>0..k-1</code> have already been transmitted over the network and rendered on the user's screen before the worker died. An idempotency key only prevents duplicating a whole non-streaming execution; resuming a live stream requires the router to know <em>what was already sent</em> and ask the backup worker to continue from token <span class="arithmatex">\(k\)</span> onward.</p>
+</details>
+<p><strong>2. <em>(Prediction)</em> In <code>HeartbeatTracker(ttl_s=5.0)</code>, Worker 0 sends a heartbeat at <span class="arithmatex">\(t = 10.0\)</span>, then freezes. At <span class="arithmatex">\(t = 14.9\)</span> is it considered alive? What about at <span class="arithmatex">\(t = 15.1\)</span>?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Check <code>(now - last) &lt;= ttl_s</code>.</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p>At <span class="arithmatex">\(t = 14.9\)</span>, <span class="arithmatex">\(14.9 - 10.0 = 4.9 \le 5.0\)</span> -&gt; <strong>alive</strong>. At <span class="arithmatex">\(t = 15.1\)</span>, <span class="arithmatex">\(15.1 - 10.0 = 5.1 &gt; 5.0\)</span> -&gt; <strong>dead</strong> (removed from routing).</p>
+</details>
+<p><strong>3. <em>(Calculation)</em> A service gets 100 req/s when overloaded. Every client retries 4 times immediately upon receiving HTTP 503. What effective RPS hits the cluster?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Multiply <span class="arithmatex">\(\lambda \cdot (1 + r)\)</span>.</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p><span class="arithmatex">\(100 \times (1 + 4) = \mathbf{500\text{ req/s}}\)</span>—5x overload!</p>
+</details>
+<h3 id="medium">Medium<a class="headerlink" href="#medium" title="Permanent link">&para;</a></h3>
+<p><strong>4. <em>(Design)</em> In <code>stream_with_midstream_recovery</code>, we appended <code>emitted_text_parts</code> (strings) to <code>prompt</code>. Why is passing <strong>token IDs</strong> (<code>prompt_token_ids + emitted_token_ids</code>) even safer than concatenating text strings in a real BPE tokenizer?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Can concatenating two strings cause BPE to merge the boundary into a <em>different</em> token ID?</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p>Yes! In BPE, <code>"foo"</code> + <code>"bar"</code> might retokenize into a single merged token <code>"foobar"</code> or split a partial UTF-8 character across the crash boundary. Passing exact <code>prompt_token_ids + emitted_token_ids</code> preserves exact token boundaries on the backup worker!</p>
+</details>
+<p><strong>5. <em>(Conceptual)</em> Why does vLLM have <code>/health_generate</code> (which runs a tiny forward pass) in addition to <code>/health</code> (which just returns <code>200 OK</code>)?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>What if the FastAPI HTTP process is alive, but the GPU CUDA kernel is hung in a deadlock?</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p>A plain HTTP <code>/health</code> endpoint only proves the Python web server is alive—it still returns <code>200 OK</code> even if the GPU worker is deadlocked! Running an actual 1-token generation probe catches wedged GPUs so the load balancer removes the broken node.</p>
+</details>
+<p><strong>6. <em>(Debugging)</em> Suppose your router puts a hard 10-second <em>total</em> timeout on every streaming gRPC call. Users asking for 1,500-token essays get cut off mid-sentence every single time, even though the worker is healthy and streaming at 50 tokens/s (30 seconds total). How should you change the timeout?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Distinguish between "worker is dead/stuck" and "worker is actively streaming a long answer".</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p>Use two separate timeouts: a <strong>TTFT timeout</strong> (for example, 5 seconds to receive token 1) and a <strong>per-token idle timeout</strong> (for example, 3 seconds between consecutive tokens), plus a generous overall safety cap (e.g., 5 minutes).</p>
+</details>
+<h3 id="hard">Hard<a class="headerlink" href="#hard" title="Permanent link">&para;</a></h3>
+<p><strong>7. <em>(Design)</em> What happens if Worker 1 crashes mid-stream during <strong>constrained JSON decoding</strong> (Post 2)? What extra state must the backup worker reconstruct to keep generating valid JSON?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Where is the JSON grammar state machine after tokens <code>0..k-1</code>?</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p>The backup worker cannot start the JSON grammar state machine at state <code>0</code> (which expects <code>"{"</code>), because <code>"{"</code> was already sent! The router must pass the <code>emitted_token_ids</code> (or serialized grammar state) so the backup worker fast-forwards the grammar FSM over <code>emitted_token_ids</code> before masking token <span class="arithmatex">\(k\)</span>'s logits.</p>
+</details>
+<p><strong>8. <em>(Calculation)</em> A worker crashes mid-stream after emitting 50 tokens of a 500-token prompt. The backup worker prefills at 10,000 tokens/s and has 20 ms network/detect overhead. How long is the visible pause in the user's stream during failover?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Backup worker must prefill <span class="arithmatex">\(500 + 50 = 550\)</span> tokens.</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p>Prefill time <span class="arithmatex">\(= 550 / 10{,}000 = 55\text{ ms}\)</span>. Total pause <span class="arithmatex">\(= 20 + 55 = \mathbf{75\text{ ms}}\)</span>—barely noticeable to a human reader!</p>
+</details>
+<h3 id="challenge">Challenge<a class="headerlink" href="#challenge" title="Permanent link">&para;</a></h3>
+<p><strong>9. <em>(System Design)</em> Suppose the <strong>Router</strong> itself crashes while 200 users have open SSE streams! Can another Router pick up those existing TCP sockets seamlessly, and how do production systems handle router crashes cleanly?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>TCP connections terminate at one machine's kernel. How can the <em>client SDK</em> cooperate with the router?</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p>A second Router cannot hijack an already-open kernel TCP socket on a dead machine, so the client's SSE connection drops. To survive router crashes cleanly, design <strong>client-driven resumable streaming</strong>: the client SDK tracks every token it received (<code>received_text</code>), and on unexpected EOF (before <code>[DONE]</code>), automatically opens a new request to any healthy router passing <code>prompt + received_text</code> and <code>remaining_max_tokens</code>. That makes the entire router tier stateless and horizontally resilient!</p>
+</details>
+<h2 id="10-add-to-mini-infer" class="ti-num"><span class="ti-secnum">10.</span>Add to <code>mini-infer</code><a class="headerlink" href="#10-add-to-mini-infer" title="Permanent link">&para;</a></h2>
+<p><strong>Files created:</strong></p>
+<ol>
+<li><code>mini_infer/distributed/health.py</code> — implements <code>HeartbeatTracker</code>, <code>IdempotencyStore</code>, <code>BackpressureGate</code>, <code>OverloadedError</code>, and <code>stream_with_midstream_recovery</code>.</li>
+<li><code>tests/test_post12_failures.py</code> — tests TTL heartbeat expiration, backpressure rejection, idempotency caching, and <strong>real gRPC mid-stream crash recovery</strong> from <code>w-primary</code> to <code>w-backup</code> with zero duplicate tokens.</li>
+</ol>
+<p><strong>Verify it works:</strong> Run <code>pytest -v</code> (28/28 tests passing across Posts 1–12).</p>
+<h3 id="full-source-code">Full source code<a class="headerlink" href="#full-source-code" title="Permanent link">&para;</a></h3>
+<p>The complete files for this post, pulled from the <code>mini-infer</code> repository each time the site is built, so they always match the tested code. Click a file name to expand it.</p>
+<details class="example">
+<summary><code>mini_infer/distributed/health.py</code></summary>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="sd">"""Heartbeats, backpressure, idempotency, and mid-stream crash recovery (Post 12)."""</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterator</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="kn">import</span><span class="w"> </span><span class="nn">grpc</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="kn">from</span><span class="w"> </span><span class="nn">mini_infer.distributed.rpc_client</span><span class="w"> </span><span class="kn">import</span> <span class="n">WorkerGRPCClient</span>
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>
+<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>
+<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="k">class</span><span class="w"> </span><span class="nc">OverloadedError</span><span class="p">(</span><span class="ne">RuntimeError</span><span class="p">):</span>
+<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">    </span><span class="sd">"""Raised when backpressure rejects a new request (maps to HTTP 503)."""</span>
+<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a>
+<a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a>
+<a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a><span class="k">class</span><span class="w"> </span><span class="nc">HeartbeatTracker</span><span class="p">:</span>
+<a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a><span class="w">    </span><span class="sd">"""Tracks worker liveness using heartbeat timestamps and a TTL lease."""</span>
+<a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a>
+<a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a>    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ttl_s</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">5.0</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">ttl_s</span> <span class="o">=</span> <span class="n">ttl_s</span>
+<a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">_last_seen</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+<a id="__codelineno-2-20" name="__codelineno-2-20" href="#__codelineno-2-20"></a>
+<a id="__codelineno-2-21" name="__codelineno-2-21" href="#__codelineno-2-21"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">record_heartbeat</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">worker_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<a id="__codelineno-2-22" name="__codelineno-2-22" href="#__codelineno-2-22"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">_last_seen</span><span class="p">[</span><span class="n">worker_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">now</span>
+<a id="__codelineno-2-23" name="__codelineno-2-23" href="#__codelineno-2-23"></a>
+<a id="__codelineno-2-24" name="__codelineno-2-24" href="#__codelineno-2-24"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">is_alive</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">worker_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<a id="__codelineno-2-25" name="__codelineno-2-25" href="#__codelineno-2-25"></a>        <span class="n">last</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_last_seen</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">worker_id</span><span class="p">)</span>
+<a id="__codelineno-2-26" name="__codelineno-2-26" href="#__codelineno-2-26"></a>        <span class="k">if</span> <span class="n">last</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+<a id="__codelineno-2-27" name="__codelineno-2-27" href="#__codelineno-2-27"></a>            <span class="k">return</span> <span class="kc">False</span>
+<a id="__codelineno-2-28" name="__codelineno-2-28" href="#__codelineno-2-28"></a>        <span class="k">return</span> <span class="p">(</span><span class="n">now</span> <span class="o">-</span> <span class="n">last</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">ttl_s</span>
+<a id="__codelineno-2-29" name="__codelineno-2-29" href="#__codelineno-2-29"></a>
+<a id="__codelineno-2-30" name="__codelineno-2-30" href="#__codelineno-2-30"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">alive_workers</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<a id="__codelineno-2-31" name="__codelineno-2-31" href="#__codelineno-2-31"></a>        <span class="k">return</span> <span class="p">[</span><span class="n">wid</span> <span class="k">for</span> <span class="n">wid</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_last_seen</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_alive</span><span class="p">(</span><span class="n">wid</span><span class="p">,</span> <span class="n">now</span><span class="p">)]</span>
+<a id="__codelineno-2-32" name="__codelineno-2-32" href="#__codelineno-2-32"></a>
+<a id="__codelineno-2-33" name="__codelineno-2-33" href="#__codelineno-2-33"></a>
+<a id="__codelineno-2-34" name="__codelineno-2-34" href="#__codelineno-2-34"></a><span class="k">class</span><span class="w"> </span><span class="nc">IdempotencyStore</span><span class="p">:</span>
+<a id="__codelineno-2-35" name="__codelineno-2-35" href="#__codelineno-2-35"></a><span class="w">    </span><span class="sd">"""Prevents duplicate execution of non-streaming retries sharing an idempotency key."""</span>
+<a id="__codelineno-2-36" name="__codelineno-2-36" href="#__codelineno-2-36"></a>
+<a id="__codelineno-2-37" name="__codelineno-2-37" href="#__codelineno-2-37"></a>    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<a id="__codelineno-2-38" name="__codelineno-2-38" href="#__codelineno-2-38"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">_results</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+<a id="__codelineno-2-39" name="__codelineno-2-39" href="#__codelineno-2-39"></a>
+<a id="__codelineno-2-40" name="__codelineno-2-40" href="#__codelineno-2-40"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">get</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<a id="__codelineno-2-41" name="__codelineno-2-41" href="#__codelineno-2-41"></a>        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_results</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+<a id="__codelineno-2-42" name="__codelineno-2-42" href="#__codelineno-2-42"></a>
+<a id="__codelineno-2-43" name="__codelineno-2-43" href="#__codelineno-2-43"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">put</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">result</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<a id="__codelineno-2-44" name="__codelineno-2-44" href="#__codelineno-2-44"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">_results</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">result</span>
+<a id="__codelineno-2-45" name="__codelineno-2-45" href="#__codelineno-2-45"></a>
+<a id="__codelineno-2-46" name="__codelineno-2-46" href="#__codelineno-2-46"></a>
+<a id="__codelineno-2-47" name="__codelineno-2-47" href="#__codelineno-2-47"></a><span class="nd">@dataclass</span>
+<a id="__codelineno-2-48" name="__codelineno-2-48" href="#__codelineno-2-48"></a><span class="k">class</span><span class="w"> </span><span class="nc">BackpressureGate</span><span class="p">:</span>
+<a id="__codelineno-2-49" name="__codelineno-2-49" href="#__codelineno-2-49"></a>    <span class="n">max_in_flight</span><span class="p">:</span> <span class="nb">int</span>
+<a id="__codelineno-2-50" name="__codelineno-2-50" href="#__codelineno-2-50"></a>    <span class="n">in_flight</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span>
+<a id="__codelineno-2-51" name="__codelineno-2-51" href="#__codelineno-2-51"></a>
+<a id="__codelineno-2-52" name="__codelineno-2-52" href="#__codelineno-2-52"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">acquire</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<a id="__codelineno-2-53" name="__codelineno-2-53" href="#__codelineno-2-53"></a>        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">in_flight</span> <span class="o">&gt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">max_in_flight</span><span class="p">:</span>
+<a id="__codelineno-2-54" name="__codelineno-2-54" href="#__codelineno-2-54"></a>            <span class="k">raise</span> <span class="n">OverloadedError</span><span class="p">(</span>
+<a id="__codelineno-2-55" name="__codelineno-2-55" href="#__codelineno-2-55"></a>                <span class="sa">f</span><span class="s2">"Cluster overloaded: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">in_flight</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">max_in_flight</span><span class="si">}</span><span class="s2"> in flight"</span>
+<a id="__codelineno-2-56" name="__codelineno-2-56" href="#__codelineno-2-56"></a>            <span class="p">)</span>
+<a id="__codelineno-2-57" name="__codelineno-2-57" href="#__codelineno-2-57"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">in_flight</span> <span class="o">+=</span> <span class="mi">1</span>
+<a id="__codelineno-2-58" name="__codelineno-2-58" href="#__codelineno-2-58"></a>
+<a id="__codelineno-2-59" name="__codelineno-2-59" href="#__codelineno-2-59"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">release</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<a id="__codelineno-2-60" name="__codelineno-2-60" href="#__codelineno-2-60"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">in_flight</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">in_flight</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
+<a id="__codelineno-2-61" name="__codelineno-2-61" href="#__codelineno-2-61"></a>
+<a id="__codelineno-2-62" name="__codelineno-2-62" href="#__codelineno-2-62"></a>
+<a id="__codelineno-2-63" name="__codelineno-2-63" href="#__codelineno-2-63"></a><span class="k">def</span><span class="w"> </span><span class="nf">stream_with_midstream_recovery</span><span class="p">(</span>
+<a id="__codelineno-2-64" name="__codelineno-2-64" href="#__codelineno-2-64"></a>    <span class="n">clients</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">WorkerGRPCClient</span><span class="p">],</span>
+<a id="__codelineno-2-65" name="__codelineno-2-65" href="#__codelineno-2-65"></a>    <span class="n">request_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+<a id="__codelineno-2-66" name="__codelineno-2-66" href="#__codelineno-2-66"></a>    <span class="n">prompt</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+<a id="__codelineno-2-67" name="__codelineno-2-67" href="#__codelineno-2-67"></a>    <span class="n">max_tokens</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+<a id="__codelineno-2-68" name="__codelineno-2-68" href="#__codelineno-2-68"></a>    <span class="n">timeout_s</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">5.0</span><span class="p">,</span>
+<a id="__codelineno-2-69" name="__codelineno-2-69" href="#__codelineno-2-69"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+<a id="__codelineno-2-70" name="__codelineno-2-70" href="#__codelineno-2-70"></a><span class="w">    </span><span class="sd">"""Stream tokens to the user and seamlessly resume on a backup worker if the active</span>
+<a id="__codelineno-2-71" name="__codelineno-2-71" href="#__codelineno-2-71"></a><span class="sd">    worker crashes mid-stream — without sending the user any duplicate tokens!</span>
+<a id="__codelineno-2-72" name="__codelineno-2-72" href="#__codelineno-2-72"></a>
+<a id="__codelineno-2-73" name="__codelineno-2-73" href="#__codelineno-2-73"></a><span class="sd">    Why idempotency keys alone do not solve this:</span>
+<a id="__codelineno-2-74" name="__codelineno-2-74" href="#__codelineno-2-74"></a><span class="sd">    An idempotency key only deduplicates a whole request before output starts. Once tokens</span>
+<a id="__codelineno-2-75" name="__codelineno-2-75" href="#__codelineno-2-75"></a><span class="sd">    0..k-1 have already been flushed over SSE to the client, replaying the original prompt</span>
+<a id="__codelineno-2-76" name="__codelineno-2-76" href="#__codelineno-2-76"></a><span class="sd">    on a new worker would re-send tokens 0..k-1 (duplicates!). Instead, the router tracks</span>
+<a id="__codelineno-2-77" name="__codelineno-2-77" href="#__codelineno-2-77"></a><span class="sd">    the exact emitted tokens and resumes on a healthy worker with:</span>
+<a id="__codelineno-2-78" name="__codelineno-2-78" href="#__codelineno-2-78"></a><span class="sd">      new_prompt = prompt + emitted_text</span>
+<a id="__codelineno-2-79" name="__codelineno-2-79" href="#__codelineno-2-79"></a><span class="sd">      remaining_tokens = max_tokens - len(emitted)</span>
+<a id="__codelineno-2-80" name="__codelineno-2-80" href="#__codelineno-2-80"></a><span class="sd">      start_index = len(emitted)</span>
+<a id="__codelineno-2-81" name="__codelineno-2-81" href="#__codelineno-2-81"></a><span class="sd">    """</span>
+<a id="__codelineno-2-82" name="__codelineno-2-82" href="#__codelineno-2-82"></a>    <span class="n">emitted_chunks</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+<a id="__codelineno-2-83" name="__codelineno-2-83" href="#__codelineno-2-83"></a>    <span class="n">emitted_text_parts</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+<a id="__codelineno-2-84" name="__codelineno-2-84" href="#__codelineno-2-84"></a>
+<a id="__codelineno-2-85" name="__codelineno-2-85" href="#__codelineno-2-85"></a>    <span class="k">for</span> <span class="n">client</span> <span class="ow">in</span> <span class="n">clients</span><span class="p">:</span>
+<a id="__codelineno-2-86" name="__codelineno-2-86" href="#__codelineno-2-86"></a>        <span class="n">remaining</span> <span class="o">=</span> <span class="n">max_tokens</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">emitted_chunks</span><span class="p">)</span>
+<a id="__codelineno-2-87" name="__codelineno-2-87" href="#__codelineno-2-87"></a>        <span class="k">if</span> <span class="n">remaining</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+<a id="__codelineno-2-88" name="__codelineno-2-88" href="#__codelineno-2-88"></a>            <span class="k">return</span>
+<a id="__codelineno-2-89" name="__codelineno-2-89" href="#__codelineno-2-89"></a>        <span class="n">resume_prompt</span> <span class="o">=</span> <span class="n">prompt</span> <span class="o">+</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">emitted_text_parts</span><span class="p">)</span>
+<a id="__codelineno-2-90" name="__codelineno-2-90" href="#__codelineno-2-90"></a>        <span class="k">try</span><span class="p">:</span>
+<a id="__codelineno-2-91" name="__codelineno-2-91" href="#__codelineno-2-91"></a>            <span class="k">for</span> <span class="n">chunk</span> <span class="ow">in</span> <span class="n">client</span><span class="o">.</span><span class="n">stream_generate</span><span class="p">(</span>
+<a id="__codelineno-2-92" name="__codelineno-2-92" href="#__codelineno-2-92"></a>                <span class="n">request_id</span><span class="o">=</span><span class="n">request_id</span><span class="p">,</span>
+<a id="__codelineno-2-93" name="__codelineno-2-93" href="#__codelineno-2-93"></a>                <span class="n">prompt</span><span class="o">=</span><span class="n">resume_prompt</span><span class="p">,</span>
+<a id="__codelineno-2-94" name="__codelineno-2-94" href="#__codelineno-2-94"></a>                <span class="n">max_tokens</span><span class="o">=</span><span class="n">remaining</span><span class="p">,</span>
+<a id="__codelineno-2-95" name="__codelineno-2-95" href="#__codelineno-2-95"></a>                <span class="n">start_index</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">emitted_chunks</span><span class="p">),</span>
+<a id="__codelineno-2-96" name="__codelineno-2-96" href="#__codelineno-2-96"></a>                <span class="n">timeout_s</span><span class="o">=</span><span class="n">timeout_s</span><span class="p">,</span>
+<a id="__codelineno-2-97" name="__codelineno-2-97" href="#__codelineno-2-97"></a>            <span class="p">):</span>
+<a id="__codelineno-2-98" name="__codelineno-2-98" href="#__codelineno-2-98"></a>                <span class="n">emitted_chunks</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">chunk</span><span class="p">)</span>
+<a id="__codelineno-2-99" name="__codelineno-2-99" href="#__codelineno-2-99"></a>                <span class="n">emitted_text_parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">chunk</span><span class="p">[</span><span class="s2">"text"</span><span class="p">])</span>
+<a id="__codelineno-2-100" name="__codelineno-2-100" href="#__codelineno-2-100"></a>                <span class="k">yield</span> <span class="n">chunk</span>
+<a id="__codelineno-2-101" name="__codelineno-2-101" href="#__codelineno-2-101"></a>            <span class="k">return</span>  <span class="c1"># Completed cleanly</span>
+<a id="__codelineno-2-102" name="__codelineno-2-102" href="#__codelineno-2-102"></a>        <span class="k">except</span> <span class="n">grpc</span><span class="o">.</span><span class="n">RpcError</span><span class="p">:</span>
+<a id="__codelineno-2-103" name="__codelineno-2-103" href="#__codelineno-2-103"></a>            <span class="c1"># Active worker died mid-stream; loop tries the next healthy worker!</span>
+<a id="__codelineno-2-104" name="__codelineno-2-104" href="#__codelineno-2-104"></a>            <span class="k">continue</span>
+<a id="__codelineno-2-105" name="__codelineno-2-105" href="#__codelineno-2-105"></a>
+<a id="__codelineno-2-106" name="__codelineno-2-106" href="#__codelineno-2-106"></a>    <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
+<a id="__codelineno-2-107" name="__codelineno-2-107" href="#__codelineno-2-107"></a>        <span class="sa">f</span><span class="s2">"All workers failed for </span><span class="si">{</span><span class="n">request_id</span><span class="si">}</span><span class="s2"> after emitting </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">emitted_chunks</span><span class="p">)</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">max_tokens</span><span class="si">}</span><span class="s2"> tokens"</span>
+<a id="__codelineno-2-108" name="__codelineno-2-108" href="#__codelineno-2-108"></a>    <span class="p">)</span>
+</code></pre></div>
+</details>
+<details class="example">
+<summary><code>tests/test_post12_failures.py</code></summary>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="sd">"""Tests for Post 12: heartbeats, backpressure, idempotency, and mid-stream crash recovery."""</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="kn">import</span><span class="w"> </span><span class="nn">pytest</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="kn">from</span><span class="w"> </span><span class="nn">mini_infer.distributed.health</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>    <span class="n">BackpressureGate</span><span class="p">,</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>    <span class="n">HeartbeatTracker</span><span class="p">,</span>
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>    <span class="n">IdempotencyStore</span><span class="p">,</span>
+<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a>    <span class="n">OverloadedError</span><span class="p">,</span>
+<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a>    <span class="n">stream_with_midstream_recovery</span><span class="p">,</span>
+<a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="p">)</span>
+<a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="kn">from</span><span class="w"> </span><span class="nn">mini_infer.distributed.rpc_client</span><span class="w"> </span><span class="kn">import</span> <span class="n">WorkerGRPCClient</span>
+<a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a><span class="kn">from</span><span class="w"> </span><span class="nn">mini_infer.distributed.rpc_server</span><span class="w"> </span><span class="kn">import</span> <span class="n">WorkerGRPCServer</span>
+<a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a>
+<a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a>
+<a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_heartbeats_backpressure_and_idempotency</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<a id="__codelineno-3-17" name="__codelineno-3-17" href="#__codelineno-3-17"></a>    <span class="n">hb</span> <span class="o">=</span> <span class="n">HeartbeatTracker</span><span class="p">(</span><span class="n">ttl_s</span><span class="o">=</span><span class="mf">5.0</span><span class="p">)</span>
+<a id="__codelineno-3-18" name="__codelineno-3-18" href="#__codelineno-3-18"></a>    <span class="n">hb</span><span class="o">.</span><span class="n">record_heartbeat</span><span class="p">(</span><span class="s2">"w0"</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="mf">10.0</span><span class="p">)</span>
+<a id="__codelineno-3-19" name="__codelineno-3-19" href="#__codelineno-3-19"></a>    <span class="n">hb</span><span class="o">.</span><span class="n">record_heartbeat</span><span class="p">(</span><span class="s2">"w1"</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="mf">12.0</span><span class="p">)</span>
+<a id="__codelineno-3-20" name="__codelineno-3-20" href="#__codelineno-3-20"></a>    <span class="k">assert</span> <span class="n">hb</span><span class="o">.</span><span class="n">alive_workers</span><span class="p">(</span><span class="n">now</span><span class="o">=</span><span class="mf">14.0</span><span class="p">)</span> <span class="o">==</span> <span class="p">[</span><span class="s2">"w0"</span><span class="p">,</span> <span class="s2">"w1"</span><span class="p">]</span>
+<a id="__codelineno-3-21" name="__codelineno-3-21" href="#__codelineno-3-21"></a>    <span class="k">assert</span> <span class="n">hb</span><span class="o">.</span><span class="n">alive_workers</span><span class="p">(</span><span class="n">now</span><span class="o">=</span><span class="mf">16.0</span><span class="p">)</span> <span class="o">==</span> <span class="p">[</span><span class="s2">"w1"</span><span class="p">]</span>  <span class="c1"># w0 lease expired!</span>
+<a id="__codelineno-3-22" name="__codelineno-3-22" href="#__codelineno-3-22"></a>
+<a id="__codelineno-3-23" name="__codelineno-3-23" href="#__codelineno-3-23"></a>    <span class="n">gate</span> <span class="o">=</span> <span class="n">BackpressureGate</span><span class="p">(</span><span class="n">max_in_flight</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+<a id="__codelineno-3-24" name="__codelineno-3-24" href="#__codelineno-3-24"></a>    <span class="n">gate</span><span class="o">.</span><span class="n">acquire</span><span class="p">()</span>
+<a id="__codelineno-3-25" name="__codelineno-3-25" href="#__codelineno-3-25"></a>    <span class="k">with</span> <span class="n">pytest</span><span class="o">.</span><span class="n">raises</span><span class="p">(</span><span class="n">OverloadedError</span><span class="p">):</span>
+<a id="__codelineno-3-26" name="__codelineno-3-26" href="#__codelineno-3-26"></a>        <span class="n">gate</span><span class="o">.</span><span class="n">acquire</span><span class="p">()</span>
+<a id="__codelineno-3-27" name="__codelineno-3-27" href="#__codelineno-3-27"></a>    <span class="n">gate</span><span class="o">.</span><span class="n">release</span><span class="p">()</span>
+<a id="__codelineno-3-28" name="__codelineno-3-28" href="#__codelineno-3-28"></a>    <span class="n">gate</span><span class="o">.</span><span class="n">acquire</span><span class="p">()</span>
+<a id="__codelineno-3-29" name="__codelineno-3-29" href="#__codelineno-3-29"></a>
+<a id="__codelineno-3-30" name="__codelineno-3-30" href="#__codelineno-3-30"></a>    <span class="n">store</span> <span class="o">=</span> <span class="n">IdempotencyStore</span><span class="p">()</span>
+<a id="__codelineno-3-31" name="__codelineno-3-31" href="#__codelineno-3-31"></a>    <span class="n">store</span><span class="o">.</span><span class="n">put</span><span class="p">(</span><span class="s2">"idem-1"</span><span class="p">,</span> <span class="p">{</span><span class="s2">"text"</span><span class="p">:</span> <span class="s2">"cached reply"</span><span class="p">})</span>
+<a id="__codelineno-3-32" name="__codelineno-3-32" href="#__codelineno-3-32"></a>    <span class="k">assert</span> <span class="n">store</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"idem-1"</span><span class="p">)</span> <span class="o">==</span> <span class="p">{</span><span class="s2">"text"</span><span class="p">:</span> <span class="s2">"cached reply"</span><span class="p">}</span>
+<a id="__codelineno-3-33" name="__codelineno-3-33" href="#__codelineno-3-33"></a>
+<a id="__codelineno-3-34" name="__codelineno-3-34" href="#__codelineno-3-34"></a>
+<a id="__codelineno-3-35" name="__codelineno-3-35" href="#__codelineno-3-35"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_midstream_worker_crash_resumes_without_duplicate_tokens</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<a id="__codelineno-3-36" name="__codelineno-3-36" href="#__codelineno-3-36"></a>    <span class="c1"># Primary worker crashes after streaming 2 tokens out of 6!</span>
+<a id="__codelineno-3-37" name="__codelineno-3-37" href="#__codelineno-3-37"></a>    <span class="n">primary</span> <span class="o">=</span> <span class="n">WorkerGRPCServer</span><span class="p">(</span><span class="n">worker_id</span><span class="o">=</span><span class="s2">"w-primary"</span><span class="p">,</span> <span class="n">fail_after_tokens</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+<a id="__codelineno-3-38" name="__codelineno-3-38" href="#__codelineno-3-38"></a>    <span class="n">backup</span> <span class="o">=</span> <span class="n">WorkerGRPCServer</span><span class="p">(</span><span class="n">worker_id</span><span class="o">=</span><span class="s2">"w-backup"</span><span class="p">)</span>
+<a id="__codelineno-3-39" name="__codelineno-3-39" href="#__codelineno-3-39"></a>    <span class="n">p1</span> <span class="o">=</span> <span class="n">primary</span><span class="o">.</span><span class="n">start</span><span class="p">(</span><span class="n">port</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+<a id="__codelineno-3-40" name="__codelineno-3-40" href="#__codelineno-3-40"></a>    <span class="n">p2</span> <span class="o">=</span> <span class="n">backup</span><span class="o">.</span><span class="n">start</span><span class="p">(</span><span class="n">port</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+<a id="__codelineno-3-41" name="__codelineno-3-41" href="#__codelineno-3-41"></a>    <span class="n">c1</span> <span class="o">=</span> <span class="n">WorkerGRPCClient</span><span class="p">(</span><span class="sa">f</span><span class="s2">"127.0.0.1:</span><span class="si">{</span><span class="n">p1</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<a id="__codelineno-3-42" name="__codelineno-3-42" href="#__codelineno-3-42"></a>    <span class="n">c2</span> <span class="o">=</span> <span class="n">WorkerGRPCClient</span><span class="p">(</span><span class="sa">f</span><span class="s2">"127.0.0.1:</span><span class="si">{</span><span class="n">p2</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<a id="__codelineno-3-43" name="__codelineno-3-43" href="#__codelineno-3-43"></a>    <span class="k">try</span><span class="p">:</span>
+<a id="__codelineno-3-44" name="__codelineno-3-44" href="#__codelineno-3-44"></a>        <span class="n">chunks</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span>
+<a id="__codelineno-3-45" name="__codelineno-3-45" href="#__codelineno-3-45"></a>            <span class="n">stream_with_midstream_recovery</span><span class="p">(</span>
+<a id="__codelineno-3-46" name="__codelineno-3-46" href="#__codelineno-3-46"></a>                <span class="n">clients</span><span class="o">=</span><span class="p">[</span><span class="n">c1</span><span class="p">,</span> <span class="n">c2</span><span class="p">],</span>
+<a id="__codelineno-3-47" name="__codelineno-3-47" href="#__codelineno-3-47"></a>                <span class="n">request_id</span><span class="o">=</span><span class="s2">"req-failover"</span><span class="p">,</span>
+<a id="__codelineno-3-48" name="__codelineno-3-48" href="#__codelineno-3-48"></a>                <span class="n">prompt</span><span class="o">=</span><span class="s2">"Explain fault tolerance"</span><span class="p">,</span>
+<a id="__codelineno-3-49" name="__codelineno-3-49" href="#__codelineno-3-49"></a>                <span class="n">max_tokens</span><span class="o">=</span><span class="mi">6</span><span class="p">,</span>
+<a id="__codelineno-3-50" name="__codelineno-3-50" href="#__codelineno-3-50"></a>            <span class="p">)</span>
+<a id="__codelineno-3-51" name="__codelineno-3-51" href="#__codelineno-3-51"></a>        <span class="p">)</span>
+<a id="__codelineno-3-52" name="__codelineno-3-52" href="#__codelineno-3-52"></a>        <span class="c1"># User receives all 6 unique tokens in order, zero duplicates!</span>
+<a id="__codelineno-3-53" name="__codelineno-3-53" href="#__codelineno-3-53"></a>        <span class="k">assert</span> <span class="p">[</span><span class="n">c</span><span class="p">[</span><span class="s2">"token_index"</span><span class="p">]</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">chunks</span><span class="p">]</span> <span class="o">==</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">5</span><span class="p">]</span>
+<a id="__codelineno-3-54" name="__codelineno-3-54" href="#__codelineno-3-54"></a>        <span class="k">assert</span> <span class="p">[</span><span class="n">c</span><span class="p">[</span><span class="s2">"worker_id"</span><span class="p">]</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">chunks</span><span class="p">]</span> <span class="o">==</span> <span class="p">[</span>
+<a id="__codelineno-3-55" name="__codelineno-3-55" href="#__codelineno-3-55"></a>            <span class="s2">"w-primary"</span><span class="p">,</span>
+<a id="__codelineno-3-56" name="__codelineno-3-56" href="#__codelineno-3-56"></a>            <span class="s2">"w-primary"</span><span class="p">,</span>
+<a id="__codelineno-3-57" name="__codelineno-3-57" href="#__codelineno-3-57"></a>            <span class="s2">"w-backup"</span><span class="p">,</span>
+<a id="__codelineno-3-58" name="__codelineno-3-58" href="#__codelineno-3-58"></a>            <span class="s2">"w-backup"</span><span class="p">,</span>
+<a id="__codelineno-3-59" name="__codelineno-3-59" href="#__codelineno-3-59"></a>            <span class="s2">"w-backup"</span><span class="p">,</span>
+<a id="__codelineno-3-60" name="__codelineno-3-60" href="#__codelineno-3-60"></a>            <span class="s2">"w-backup"</span><span class="p">,</span>
+<a id="__codelineno-3-61" name="__codelineno-3-61" href="#__codelineno-3-61"></a>        <span class="p">]</span>
+<a id="__codelineno-3-62" name="__codelineno-3-62" href="#__codelineno-3-62"></a>        <span class="k">assert</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">c</span><span class="p">[</span><span class="s2">"text"</span><span class="p">]</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">chunks</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"tok0 tok1 tok2 tok3 tok4 tok5"</span>
+<a id="__codelineno-3-63" name="__codelineno-3-63" href="#__codelineno-3-63"></a>    <span class="k">finally</span><span class="p">:</span>
+<a id="__codelineno-3-64" name="__codelineno-3-64" href="#__codelineno-3-64"></a>        <span class="n">c1</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+<a id="__codelineno-3-65" name="__codelineno-3-65" href="#__codelineno-3-65"></a>        <span class="n">c2</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+<a id="__codelineno-3-66" name="__codelineno-3-66" href="#__codelineno-3-66"></a>        <span class="n">primary</span><span class="o">.</span><span class="n">stop</span><span class="p">()</span>
+<a id="__codelineno-3-67" name="__codelineno-3-67" href="#__codelineno-3-67"></a>        <span class="n">backup</span><span class="o">.</span><span class="n">stop</span><span class="p">()</span>
+</code></pre></div>
+</details>
+<h2 id="11-interview-corner" class="ti-num"><span class="ti-secnum">11.</span>Interview Corner<a class="headerlink" href="#11-interview-corner" title="Permanent link">&para;</a></h2>
+<ol>
+<li>
+<p><strong>A GPU worker crashes halfway through streaming a response to a user. How do you recover without sending duplicate tokens, and why don't idempotency keys solve this?</strong> <em>(know deeply)</em></p>
+<ul>
+<li><strong>Strong answer:</strong> Idempotency keys only prevent duplicate execution before output starts; they cannot undo tokens already flushed over SSE. Instead, the router buffers emitted token IDs for active streams. On worker failure, it routes <code>original_prompt_ids + emitted_token_ids</code> with <code>max_tokens - len(emitted)</code> to a healthy backup worker, which prefills the continuation and streams seamlessly from token <span class="arithmatex">\(k\)</span> with zero duplicates.</li>
+<li><strong>Likely follow-up:</strong> <em>What if the request used <code>temperature &gt; 0</code>?</em> (The continuation stays coherent and duplicate-free, though not identical to what the dead worker would have sampled; for deterministic recovery you would also need deterministic PRNG seeding per step.)</li>
+</ul>
+</li>
+<li>
+<p><strong>What is backpressure, and why is returning HTTP 503 fast better than queueing every request?</strong> <em>(know deeply)</em></p>
+<ul>
+<li><strong>Strong answer:</strong> Backpressure rejects excess work at the boundary when in-flight requests or queued tokens exceed safe limits. Queueing infinitely causes every request to sit past client timeouts, burning GPU compute on abandoned requests and triggering retry storms. Fast <code>503</code> protects latency for admitted requests and signals autoscalers/load balancers.</li>
+<li><strong>Likely follow-up:</strong> <em>How do you prevent clients from creating a retry storm when they see 503?</em> (Exponential backoff with random jitter, retry budgets, and <code>Retry-After</code> headers.)</li>
+</ul>
+</li>
+<li>
+<p><strong>How do heartbeats and TTL leases detect dead workers, and what is the trade-off in choosing the TTL?</strong> <em>(working knowledge)</em></p>
+<ul>
+<li><strong>Strong answer:</strong> Workers send periodic heartbeats; if <code>now - last_seen &gt; ttl</code>, the router marks the worker dead. Too short a TTL causes false-positive evictions during brief GC pauses or network blips; too long a TTL leaves traffic routing into a black hole for seconds after a real crash.</li>
+<li><strong>Likely follow-up:</strong> <em>Why pair passive heartbeats with active failure detection?</em> (If 3 consecutive RPCs to a worker fail with <code>UNAVAILABLE</code>, trip a circuit breaker immediately instead of waiting for the heartbeat TTL.)</li>
+</ul>
+</li>
+<li>
+<p><strong>Why do streaming RPCs need per-token idle timeouts instead of only a total-request timeout?</strong> <em>(working knowledge)</em></p>
+<ul>
+<li><strong>Strong answer:</strong> Valid long generations can legitimately run for 30–90 seconds while streaming steadily at 40 tokens/s, whereas a hung worker stops sending tokens immediately. A short TTFT timeout + short inter-token idle timeout catches dead workers quickly without killing healthy long answers.</li>
+<li><strong>Likely follow-up:</strong> <em>Does Nginx's <code>proxy_read_timeout</code> work like a total timeout or an idle timeout?</em> (Between successive read operations—an idle timeout, defaulting to 60 seconds!)</li>
+</ul>
+</li>
+<li>
+<p><strong>What is a circuit breaker in distributed systems?</strong> <em>(just recognise)</em></p>
+<ul>
+<li><strong>Strong answer:</strong> A state machine (<code>Closed</code> -&gt; <code>Open</code> -&gt; <code>Half-Open</code>) that stops sending traffic to a repeatedly failing worker for a cooldown period, then sends a single probe request (<code>Half-Open</code>) before restoring full traffic.</li>
+<li><strong>Likely follow-up:</strong> <em>How does it help a struggling worker recover?</em> (It stops traffic from hammering a worker that is restarting or warming up its model.)</li>
+</ul>
+</li>
+</ol>
+<h2 id="12-recap" class="ti-num"><span class="ti-secnum">12.</span>Recap<a class="headerlink" href="#12-recap" title="Permanent link">&para;</a></h2>
+<p><strong>Key points</strong></p>
+<ul>
+<li>Heartbeats with TTL leases detect dead workers; backpressure (<code>HTTP 503</code>) + backoff with jitter stop retry storms.</li>
+<li>Idempotency keys protect non-streaming retries, while mid-stream crash recovery requires the router to continue from <code>prompt + emitted_tokens</code> on a healthy backup worker with <code>remaining = max_tokens - len(emitted)</code>.</li>
+<li>Passing token IDs (not just text) avoids BPE boundary mismatches during failover.</li>
+</ul>
+<p><strong>Self-check</strong></p>
+<ul>
+<li>Trace why <code>test_midstream_worker_crash_resumes_without_duplicate_tokens</code> receives <code>[0, 1, 2, 3, 4, 5]</code> with zero duplicates when <code>w-primary</code> crashes after token 1.</li>
+<li>Why does a fixed 10-second total timeout break long healthy LLM streams?</li>
+</ul>
+<p><strong>Further reading</strong></p>
+<ol>
+<li><a href="https://github.com/vllm-project/vllm/blob/main/vllm/v1/engine/async_llm.py">vLLM V1 <code>AsyncLLM</code> (<code>vllm/v1/engine/async_llm.py</code>)</a> — inspect <code>check_admission()</code> and <code>check_health_generate()</code>.</li>
+<li><a href="https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/">AWS Builders' Library: Timeouts, retries, and backoff with jitter</a> — classic primary reference on preventing retry storms.</li>
+<li><a href="https://www.baseten.co/inference-engineering/book/">Inference Engineering</a> (Philip Kiely, Baseten Books, 2026) — production reliability and availability engineering.</li>
+</ol>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../post11/" class="md-footer__link md-footer__link--prev" aria-label="Previous: 11. Multi-Worker &amp; Cache Routing">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                11. Multi-Worker & Cache Routing
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <div class="ti-footpos">Post 12 of 20</div><a href="../post13/" class="md-footer__link md-footer__link--next" aria-label="Next: 13. Replication &amp; Consistency">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                13. Replication & Consistency
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.instant", "navigation.sections", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.tabs.link"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../javascripts/mathjax.js"></script>
+      
+        <script src="https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js"></script>
+      
+    
+  </body>
+</html>

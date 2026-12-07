@@ -1,0 +1,2223 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="A 20-post hands-on course: build, explain, and debug a distributed LLM inference engine.">
+      
+      
+      
+        <link rel="canonical" href="https://tiny-infer.github.io/post11/">
+      
+      
+        <link rel="prev" href="../post10/">
+      
+      
+        <link rel="next" href="../post12/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>11. Multi-Worker & Cache Routing - tiny-infer</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Source+Serif+4:300,300i,400,400i,700,700i%7CRed+Hat+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Source Serif 4";--md-code-font:"Red Hat Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../stylesheets/tiny-infer.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  <!-- Keep this study guide out of search engines; it is shared by link only. -->
+  <meta name="robots" content="noindex, nofollow">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#post-11-many-workers-routing-and-load-balancing-including-cache-aware-routing" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="tiny-infer" class="md-header__button md-logo" aria-label="tiny-infer" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 19v-3h8v3zm-4.5-6L2.47 7h4.24l4.96 4.95c.58.59.58 1.55 0 2.12L6.74 19H2.5z"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            tiny-infer
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              11. Multi-Worker & Cache Routing
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <div class="ti-runhead" aria-hidden="true">Post 11 of 20  ·  Phase 3: Distributed Serving</div><form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="tiny-infer" class="md-nav__button md-logo" aria-label="tiny-infer" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 19v-3h8v3zm-4.5-6L2.47 7h4.24l4.96 4.95c.58.59.58 1.55 0 2.12L6.74 19H2.5z"/></svg>
+
+    </a>
+    tiny-infer
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Home
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Setup (Windows, macOS, Linux)
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../labs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      How the Labs Work
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Phase 1: How One Request Works
+    
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    
+      Phase 1: How One Request Works
+    
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post01/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">1.</span>Request Lifecycle
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post02/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">2.</span>Inference by Hand
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post03/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">3.</span>Prefill, Decode & KV Cache
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Phase 2: Single-Node Engine
+    
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    
+      Phase 2: Single-Node Engine
+    
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post04/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">4.</span>HTTP, Async & Streaming
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post05/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">5.</span>Processes, Threads & GIL
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post06/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">6.</span>Queues & Continuous Batching
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post07/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">7.</span>Scheduling & Preemption
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post08/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">8.</span>PagedAttention & Prefix Cache
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post09/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">9.</span>Measuring & Prometheus
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Phase 3: Distributed Serving
+    
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    
+      Phase 3: Distributed Serving
+    
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post10/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">10.</span>Sockets, RPC & gRPC
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">11.</span>Multi-Worker & Cache Routing
+    
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">11.</span>Multi-Worker & Cache Routing
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-the-problem" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">1.</span>The Problem
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-intuition" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">2.</span>Intuition
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-how-it-really-works" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">3.</span>How It Really Works
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-math-where-it-matters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">4.</span>Math Where It Matters
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">5.</span>Code
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-trade-offs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">6.</span>Trade-offs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-how-real-systems-do-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">7.</span>How Real Systems Do It
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-break-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">8.</span>Break It
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-exercises" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">9.</span>Exercises
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="9.Exercises">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#easy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Easy
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#medium" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Medium
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#hard" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hard
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#challenge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Challenge
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-add-to-mini-infer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">10.</span>Add to mini-infer
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="10.Add to mini-infer">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#full-source-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Full source code
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11-interview-corner" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">11.</span>Interview Corner
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#12-recap" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">12.</span>Recap
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post12/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">12.</span>Failures & Stream Recovery
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post13/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">13.</span>Replication & Consistency
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Phase 4: GPUs & Scale-Out
+    
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    
+      Phase 4: GPUs & Scale-Out
+    
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post14/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">14.</span>GPU Architecture & Roofline
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post15/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">15.</span>CUDA from Zero
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post16/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">16.</span>Triton & FlashAttention
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post17/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">17.</span>Quantization & Speculative Decoding
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post18/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">18.</span>Parallelism & Disaggregation
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Phase 5: Production & Interviews
+    
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    
+      Phase 5: Production & Interviews
+    
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post19/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">19.</span>Docker, Kubernetes & Autoscaling
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post20/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">20.</span>Final System Design & Interview
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-the-problem" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">1.</span>The Problem
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-intuition" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">2.</span>Intuition
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-how-it-really-works" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">3.</span>How It Really Works
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-math-where-it-matters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">4.</span>Math Where It Matters
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">5.</span>Code
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-trade-offs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">6.</span>Trade-offs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-how-real-systems-do-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">7.</span>How Real Systems Do It
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-break-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">8.</span>Break It
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-exercises" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">9.</span>Exercises
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="9.Exercises">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#easy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Easy
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#medium" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Medium
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#hard" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hard
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#challenge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Challenge
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-add-to-mini-infer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">10.</span>Add to mini-infer
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="10.Add to mini-infer">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#full-source-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Full source code
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11-interview-corner" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">11.</span>Interview Corner
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#12-recap" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">12.</span>Recap
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="post-11-many-workers-routing-and-load-balancing-including-cache-aware-routing"><span class="ti-sr">Post 11: </span>Many Workers — Routing and Load Balancing, Including Cache-Aware Routing<a class="headerlink" href="#post-11-many-workers-routing-and-load-balancing-including-cache-aware-routing" title="Permanent link">&para;</a></h1><p class="ti-meta"><span class="ti-pos">Post 11 of 20  ·  Phase 3: Distributed Serving</span><span>Lab 11 · hands-on version coming</span><span>about 12 min read</span></p>
+<h2 id="1-the-problem" class="ti-num"><span class="ti-secnum">1.</span>The Problem<a class="headerlink" href="#1-the-problem" title="Permanent link">&para;</a></h2>
+<p>You now run 4 <code>mini-infer</code> GPU workers behind your Router. Every worker has Automatic Prefix Caching (Post 8) enabled. You start with <strong>round-robin</strong> routing (Worker 0 -&gt; 1 -&gt; 2 -&gt; 3 -&gt; 0).</p>
+<p>Two problems destroy your cluster efficiency:</p>
+<ol>
+<li><strong>Zero prefix-cache reuse across turns:</strong> A coding agent sends 8 follow-up turns sharing a 10,000-token repository prefix. Round-robin sprays Turn 1 to Worker 0, Turn 2 to Worker 1, Turn 3 to Worker 2, Turn 4 to Worker 3—forcing 4 different GPUs to prefill the exact same 10,000 tokens from scratch!</li>
+<li><strong>Hot-spot overload under naive sticky routing:</strong> You fix Problem 1 by always hashing the system prompt to one fixed worker (<code>hash(prefix) % 4</code>). Now 80% of your company's traffic shares the same default system prompt—so Worker 0 gets hammered with 80 requests while Workers 1, 2, and 3 sit completely idle!</li>
+</ol>
+<p>To get high cache hits <em>without</em> melting one worker, LLM routers use <strong>load-aware prefix-cache routing</strong> (cache affinity with overload spillover).</p>
+<h2 id="2-intuition" class="ti-num"><span class="ti-secnum">2.</span>Intuition<a class="headerlink" href="#2-intuition" title="Permanent link">&para;</a></h2>
+<p>Think of 4 librarians helping students with textbooks:</p>
+<ul>
+<li><strong>Round-robin:</strong> Sends each student to the next librarian in rotation. Every librarian has to walk to the back room and fetch the exact same textbook separately.</li>
+<li><strong>Pure sticky hashing:</strong> Always sends every biology student to Librarian 0. When 50 biology students arrive at once, Librarian 0 is buried while Librarians 1–3 read magazines.</li>
+<li><strong>Cache-aware routing with spillover:</strong> Send a biology student to a librarian who already has the biology textbook open on their desk—<strong>unless</strong> that librarian's line is more than 3 students longer than the shortest line, in which case send the student to the least-busy librarian (who now also keeps a copy open!).</li>
+</ul>
+<p><strong>Where this analogy stops being true:</strong></p>
+<ul>
+<li><strong>Active request count is only an approximation of load.</strong> One worker running 2 requests with 16,000-token prompts is much busier than a worker running 6 requests with 50-token prompts. Production routers score workers by <strong>queued tokens + KV cache utilization</strong>, not just active request count.</li>
+</ul>
+<h2 id="3-how-it-really-works" class="ti-num"><span class="ti-secnum">3.</span>How It Really Works<a class="headerlink" href="#3-how-it-really-works" title="Permanent link">&para;</a></h2>
+<pre class="mermaid"><code>flowchart TD
+    R["Incoming Prompt"] --&gt; H["Compute Prefix Hash: prefix_key(prompt)"]
+    H --&gt; C{"Any healthy worker has prefix_key AND (load - min_load &lt;= max_load_skew)?"}
+    C --&gt;|"Yes (Cache Hit)"| W1["Pick least-loaded cache holder"]
+    C --&gt;|"No (Miss or Overloaded)"| W2["Spill over to globally least-loaded healthy worker"]
+    W2 --&gt; U["Record prefix_key affinity on chosen worker"]</code></pre>
+<p>Let's compare the three routing algorithms in <code>mini_infer/distributed/router.py</code>:</p>
+<ol>
+<li><strong>Round-robin:</strong> Cycles <code>0, 1, 2, ...</code> across healthy workers. Stateless and zero overhead, but blind to both worker load (long requests pile up on unlucky workers) and KV prefix caches.</li>
+<li><strong>Least-outstanding-requests:</strong> Picks <code>min(healthy, key=lambda w: w.active_requests)</code>. Greatly improves tail latency when request durations vary wildly (10 tokens vs. 2,000 tokens), but still gets poor prefix-cache hit rates.</li>
+<li><strong>Cache-aware routing with overload spillover:</strong><ul>
+<li>Hashes the prompt's leading prefix (<code>prefix_key(prompt)</code>).</li>
+<li>Finds all healthy workers that already hold that prefix <strong>and</strong> are within <code>max_load_skew</code> of the globally least-loaded worker.</li>
+<li>If any exist, routes to the least-loaded cache holder (cache hit!).</li>
+<li>If none exist—or if all cache holders are overloaded—spills over to the globally least-loaded worker and records the prefix on it (so the hot prefix automatically replicates to a second worker during traffic spikes!).</li>
+</ul>
+</li>
+</ol>
+<h2 id="4-math-where-it-matters" class="ti-num"><span class="ti-secnum">4.</span>Math Where It Matters<a class="headerlink" href="#4-math-where-it-matters" title="Permanent link">&para;</a></h2>
+<p><strong>Effective cluster prefill speedup from cache-aware routing:</strong></p>
+<p>Define:</p>
+<ul>
+<li><span class="arithmatex">\(W\)</span>: number of workers in the cluster.</li>
+<li><span class="arithmatex">\(h\)</span>: prefix cache hit rate (<span class="arithmatex">\(0 \le h \le 1\)</span>).</li>
+<li><span class="arithmatex">\(f_{\text{sys}}\)</span>: fraction of each prompt that is shared prefix (<span class="arithmatex">\(0 \le f_{\text{sys}} \le 1\)</span>).</li>
+<li><span class="arithmatex">\(T_{\text{prefill},0}\)</span>: uncached prefill time for a full prompt.</li>
+</ul>
+<p>Expected prefill time per request:</p>
+<div class="arithmatex">\[\mathbb{E}[T_{\text{prefill}}] = T_{\text{prefill},0} \cdot \left(1 - h \cdot f_{\text{sys}}\right)\]</div>
+<p><strong>Worked example:</strong></p>
+<p>Suppose a cluster has <span class="arithmatex">\(W = 8\)</span> workers, <span class="arithmatex">\(f_{\text{sys}} = 0.80\)</span> (80% of every prompt is a shared system/repo context), and <span class="arithmatex">\(T_{\text{prefill},0} = 400\text{ ms}\)</span>:</p>
+<ul>
+<li><strong>Round-robin (<span class="arithmatex">\(h \approx 1/8 = 0.125\)</span> on cold/short-lived sessions):</strong> <span class="arithmatex">\(\mathbb{E}[T_{\text{prefill}}] = 400 \times (1 - 0.125 \times 0.80) = \mathbf{360\text{ ms}}\)</span>.</li>
+<li><strong>Cache-aware routing (<span class="arithmatex">\(h = 0.90\)</span>):</strong> <span class="arithmatex">\(\mathbb{E}[T_{\text{prefill}}] = 400 \times (1 - 0.90 \times 0.80) = 400 \times 0.28 = \mathbf{112\text{ ms}}\)</span>—a <strong>3.2x reduction</strong> in average prefill time across the exact same 8 GPUs!</li>
+</ul>
+<h2 id="5-code" class="ti-num"><span class="ti-secnum">5.</span>Code<a class="headerlink" href="#5-code" title="Permanent link">&para;</a></h2>
+<p>Look at <code>route_cache_aware</code> in <code>mini_infer/distributed/router.py</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">route_cache_aware</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">prompt</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">WorkerInfo</span><span class="p">,</span> <span class="nb">bool</span><span class="p">]:</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>    <span class="n">healthy</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_healthy_workers</span><span class="p">()</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>    <span class="n">pkey</span> <span class="o">=</span> <span class="n">prefix_key</span><span class="p">(</span><span class="n">prompt</span><span class="p">)</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>    <span class="n">min_load</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">w</span><span class="o">.</span><span class="n">active_requests</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">healthy</span><span class="p">)</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>    <span class="n">cache_holders</span> <span class="o">=</span> <span class="p">[</span>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>        <span class="n">w</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>        <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">healthy</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>        <span class="k">if</span> <span class="n">pkey</span> <span class="ow">in</span> <span class="n">w</span><span class="o">.</span><span class="n">cached_prefixes</span> <span class="ow">and</span> <span class="p">(</span><span class="n">w</span><span class="o">.</span><span class="n">active_requests</span> <span class="o">-</span> <span class="n">min_load</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">max_load_skew</span>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>    <span class="p">]</span>
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>    <span class="k">if</span> <span class="n">cache_holders</span><span class="p">:</span>
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>        <span class="n">chosen</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">cache_holders</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">w</span><span class="p">:</span> <span class="n">w</span><span class="o">.</span><span class="n">active_requests</span><span class="p">)</span>
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>        <span class="k">return</span> <span class="n">chosen</span><span class="p">,</span> <span class="kc">True</span>
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>    <span class="n">chosen</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">healthy</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">w</span><span class="p">:</span> <span class="n">w</span><span class="o">.</span><span class="n">active_requests</span><span class="p">)</span>
+<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>    <span class="n">chosen</span><span class="o">.</span><span class="n">cached_prefixes</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">pkey</span><span class="p">)</span>
+<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>    <span class="k">return</span> <span class="n">chosen</span><span class="p">,</span> <span class="kc">False</span>
+</code></pre></div>
+<p><strong>Observed test output (tested in Python 3.11):</strong></p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>PASSED: tests/test_post11_routing.py::test_router_strategies_and_overload_spillover
+</code></pre></div>
+<p>Notice how automatic replication works naturally: when <code>first.active_requests</code> jumped to <code>5</code> (<code>5 - 0 &gt; max_load_skew=2</code>), the router spilled the third request over to a lightly loaded worker and added <code>pkey</code> to that second worker's <code>cached_prefixes</code>. Now <em>two</em> workers hold the hot prefix!</p>
+<h2 id="6-trade-offs" class="ti-num"><span class="ti-secnum">6.</span>Trade-offs<a class="headerlink" href="#6-trade-offs" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Routing Policy</th>
+<th style="text-align: left;">What you gain</th>
+<th style="text-align: left;">What you pay</th>
+<th style="text-align: left;">When not to use it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Round-robin</td>
+<td style="text-align: left;">Zero state, trivial implementation</td>
+<td style="text-align: left;">Ignores load variance and KV caches</td>
+<td style="text-align: left;">Multi-turn chats or variable-length LLM traffic</td>
+</tr>
+<tr>
+<td style="text-align: left;">Least-loaded</td>
+<td style="text-align: left;">Great load balance across variable durations</td>
+<td style="text-align: left;">Low prefix-cache hit rate on multi-worker clusters</td>
+<td style="text-align: left;">Heavy shared-system-prompt or RAG workloads</td>
+</tr>
+<tr>
+<td style="text-align: left;">Cache-aware + spillover</td>
+<td style="text-align: left;">High prefix-cache hits AND protection against hot-spot overload</td>
+<td style="text-align: left;">Router must track prefix-to-worker hints (soft state, Post 13)</td>
+<td style="text-align: left;">Workloads with zero shared prefixes across requests</td>
+</tr>
+</tbody>
+</table>
+<h2 id="7-how-real-systems-do-it" class="ti-num"><span class="ti-secnum">7.</span>How Real Systems Do It<a class="headerlink" href="#7-how-real-systems-do-it" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>SGLang Router (<code>sglang-router</code>):</strong> Maintains an approximate Radix Tree inside the router itself to match incoming prompts to the worker with the longest cached prefix, falling back to shortest-queue load balancing when worker load skew exceeds a threshold (very similar to our <code>max_load_skew</code>!).</li>
+<li><strong>vLLM Production Stack / llm-d / NVIDIA Dynamo:</strong> Combine KV-cache-aware routing (subscribing to KV cache events—notice <code>get_kv_event_sources()</code> in <a href="https://github.com/vllm-project/vllm/blob/main/vllm/v1/engine/async_llm.py"><code>vllm/v1/engine/async_llm.py</code></a>!) with real-time queue depth and KV utilization metrics.</li>
+</ul>
+<h2 id="8-break-it" class="ti-num"><span class="ti-secnum">8.</span>Break It<a class="headerlink" href="#8-break-it" title="Permanent link">&para;</a></h2>
+<p><strong>Bug:</strong> Set <code>max_load_skew = 10_000</code> (effectively disabling spillover) and send 20 concurrent requests sharing the same system prompt to a 4-worker cluster. All 20 requests pile onto Worker 0 (<code>active_requests = 20</code>), driving Worker 0's queue latency through the roof while Workers 1, 2, and 3 sit at <code>active_requests = 0</code>!</p>
+<p><strong>Fix:</strong> Keep <code>max_load_skew</code> small (e.g., 2–4 requests, or a KV-utilization delta) so hot prefixes automatically replicate across multiple workers under load while staying sticky during normal traffic.</p>
+<h2 id="9-exercises" class="ti-num"><span class="ti-secnum">9.</span>Exercises<a class="headerlink" href="#9-exercises" title="Permanent link">&para;</a></h2>
+<h3 id="easy">Easy<a class="headerlink" href="#easy" title="Permanent link">&para;</a></h3>
+<p><strong>1. <em>(Conceptual)</em> Why does round-robin perform much worse for LLMs than for static image-serving servers?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Think of request duration variance and stateful KV caches.</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p>Static image requests take uniform time (~2 ms) and are stateless. LLM requests vary by 50x in duration (10 tokens vs. 2,000 tokens) and build huge reusable prefix KV caches—so round-robin causes both load imbalance and cache misses.</p>
+</details>
+<p><strong>2. <em>(Calculation)</em> A 4-worker cluster serves prompts that are 75% shared prefix (<span class="arithmatex">\(T_{\text{prefill},0} = 200\text{ ms}\)</span>). What is <span class="arithmatex">\(\mathbb{E}[T_{\text{prefill}}]\)</span> if cache hit rate rises from <span class="arithmatex">\(h = 0.25\)</span> to <span class="arithmatex">\(h = 0.85\)</span>?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Use <span class="arithmatex">\(T_{\text{prefill},0} \cdot (1 - h \cdot f_{\text{sys}})\)</span>.</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<ul>
+<li>At <span class="arithmatex">\(h = 0.25\)</span>: <span class="arithmatex">\(200 \times (1 - 0.25 \times 0.75) = 200 \times 0.8125 = \mathbf{162.5\text{ ms}}\)</span>.</li>
+<li>At <span class="arithmatex">\(h = 0.85\)</span>: <span class="arithmatex">\(200 \times (1 - 0.85 \times 0.75) = 200 \times 0.3625 = \mathbf{72.5\text{ ms}}\)</span> (2.24x faster!).</li>
+</ul>
+</details>
+<p><strong>3. <em>(Prediction)</em> In <code>Router.route_cache_aware</code>, what happens if <code>w0</code> is marked <code>healthy = False</code> while holding a hot prefix?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Look at the very first line of <code>route_cache_aware</code>.</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p><code>_healthy_workers()</code> filters <code>w0</code> out immediately, so traffic spills cleanly onto the least-loaded healthy worker without ever routing to the dead worker.</p>
+</details>
+<h3 id="medium">Medium<a class="headerlink" href="#medium" title="Permanent link">&para;</a></h3>
+<p><strong>4. <em>(Design)</em> In <code>router.py</code>, we hashed only the first 32 characters (<code>prompt[:32]</code>). Give a realistic scenario where hashing only the first 32 characters causes <em>false</em> cache hits (bad routing) or <em>missed</em> cache hits.</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>What if every prompt starts with <code>"You are a helpful assistant.\n\n"</code> (30 chars) followed by completely different 5,000-token documents?</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p>If every request starts with the same 32-character boilerplate followed by different 5,000-token documents, <code>prompt[:32]</code> produces the <em>same</em> hash for all of them—making the router think Worker 0 caches every document! Better: hash multiple prefix checkpoints (e.g., at 256, 1,024, and 4,096 characters/tokens) and route to the worker matching the <em>longest</em> prefix.</p>
+</details>
+<p><strong>5. <em>(Conceptual)</em> What is "Power of Two Choices" (P2C) load balancing, and why do large clusters use it instead of scanning every worker?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Pick 2 random healthy workers and choose the less loaded one.</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p>Picking 2 random workers and choosing the one with fewer active requests runs in <span class="arithmatex">\(O(1)\)</span> time, avoids thundering herds when multiple routers simultaneously pick the exact same single "least loaded" worker, and mathematically reduces max load from <span class="arithmatex">\(O(\log N / \log \log N)\)</span> to <span class="arithmatex">\(O(\log \log N)\)</span>.</p>
+</details>
+<p><strong>6. <em>(Debugging)</em> Two stateless Router replicas sit in front of 4 workers. Both routers run <code>route_least_loaded</code> using only their <em>own</em> local <code>active_requests</code> counter. Why can both routers simultaneously overload Worker 0?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Does Router A know about the 10 requests Router B just sent to Worker 0?</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p>No! Each router only sees its own half of traffic. Without workers reporting true load (or using P2C randomization), two routers can make correlated worst-case picks.</p>
+</details>
+<h3 id="hard">Hard<a class="headerlink" href="#hard" title="Permanent link">&para;</a></h3>
+<p><strong>7. <em>(Design)</em> A cluster runs 16 workers. A single viral prompt template gets 500 requests/s. Explain how our <code>max_load_skew</code> rule automatically scales the number of replicas holding that prompt's KV prefix from 1 worker up to 16 workers.</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Trace what happens as <code>active_requests</code> climbs on Worker 0, then Worker 1, etc.</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p>Requests 1..3 go to Worker 0. Once Worker 0's skew exceeds <code>max_load_skew</code>, Request 4 spills to Worker 1 and warms Worker 1's prefix cache. Now <code>{Worker 0, Worker 1}</code> are cache holders. As load climbs further, spillover warms Worker 2, then 3, up to all 16 workers—providing automatic elastic cache replication!</p>
+</details>
+<p><strong>8. <em>(Calculation)</em> Suppose a 10,000-token prompt takes 500 ms to prefill on a cold worker, vs. 20 ms on a warm cache holder. The warm worker currently has a 150 ms queue wait, while a cold worker has a 0 ms queue wait. Which worker gives lower TTFT?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Compare <code>queue_wait + prefill_time</code> for both workers!</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<ul>
+<li>Warm worker: <span class="arithmatex">\(150 + 20 = \mathbf{170\text{ ms}}\)</span> TTFT.</li>
+<li>Cold worker: <span class="arithmatex">\(0 + 500 = \mathbf{500\text{ ms}}\)</span> TTFT.
+Even with a 150 ms queue wait, the warm worker is nearly <strong>3x faster</strong>! That is why advanced routers estimate <code>predicted_TTFT = queue_delay + uncached_prefill_time</code> directly.</li>
+</ul>
+</details>
+<h3 id="challenge">Challenge<a class="headerlink" href="#challenge" title="Permanent link">&para;</a></h3>
+<p><strong>9. <em>(System Design)</em> You have 20 GPU workers serving both short 100-token chats and massive 32,000-token RAG prompts. Your router knows <code>prompt_len</code>, per-worker <code>cached_prefixes</code>, <code>queued_tokens</code>, and <code>kv_usage_pct</code>. Write a concrete scoring formula <code>score(worker, request)</code> that balances cache hits, queue delay, and KV headroom.</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Estimate TTFT in milliseconds and add a heavy penalty when <code>kv_usage_pct &gt; 0.85</code>.</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p>Estimate TTFT directly:
+$<span class="arithmatex">\(\text{score}(w, r) = \frac{\text{queued\_tokens}(w)}{R_{\text{prefill}}} + \frac{\text{prompt\_len}(r) - \text{matched\_prefix\_tokens}(w, r)}{R_{\text{prefill}}} + \text{penalty}(\text{kv\_usage}(w))\)</span>$
+where <span class="arithmatex">\(\text{penalty}\)</span> is <span class="arithmatex">\(0\)</span> below 85% KV usage and rises steeply (e.g., <span class="arithmatex">\(+500\text{ ms}\)</span> per 5% above 85%) to steer new requests away from workers near preemption. Pick <code>argmin_w score(w, r)</code>.</p>
+</details>
+<h2 id="10-add-to-mini-infer" class="ti-num"><span class="ti-secnum">10.</span>Add to <code>mini-infer</code><a class="headerlink" href="#10-add-to-mini-infer" title="Permanent link">&para;</a></h2>
+<p><strong>Files created:</strong></p>
+<ol>
+<li><code>mini_infer/distributed/router.py</code> — implements <code>prefix_key</code>, <code>WorkerInfo</code>, and <code>Router</code> (<code>route_round_robin</code>, <code>route_least_loaded</code>, <code>route_cache_aware</code> with <code>max_load_skew</code> spillover).</li>
+<li><code>tests/test_post11_routing.py</code> — tests round-robin cycling, prefix-cache hits, and overload spillover onto lightly loaded workers.</li>
+</ol>
+<p><strong>Verify it works:</strong> Run <code>pytest -v</code> (26/26 tests passing across Posts 1–11).</p>
+<h3 id="full-source-code">Full source code<a class="headerlink" href="#full-source-code" title="Permanent link">&para;</a></h3>
+<p>The complete files for this post, pulled from the <code>mini-infer</code> repository each time the site is built, so they always match the tested code. Click a file name to expand it.</p>
+<details class="example">
+<summary><code>mini_infer/distributed/router.py</code></summary>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="sd">"""Multi-worker request router: round-robin, least-loaded, and prefix-cache-aware (Post 11)."""</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="k">def</span><span class="w"> </span><span class="nf">prefix_key</span><span class="p">(</span><span class="n">prompt</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">prefix_chars</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">32</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">    </span><span class="sd">"""Hash the leading prompt prefix for cache-aware affinity routing."""</span>
+<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>    <span class="n">snippet</span> <span class="o">=</span> <span class="n">prompt</span><span class="p">[:</span><span class="n">prefix_chars</span><span class="p">]</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">)</span>
+<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a>    <span class="k">return</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">snippet</span><span class="p">)</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()[:</span><span class="mi">12</span><span class="p">]</span>
+<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a>
+<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a>
+<a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="nd">@dataclass</span>
+<a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a><span class="k">class</span><span class="w"> </span><span class="nc">WorkerInfo</span><span class="p">:</span>
+<a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a>    <span class="n">worker_id</span><span class="p">:</span> <span class="nb">str</span>
+<a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a>    <span class="n">active_requests</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span>
+<a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a>    <span class="n">healthy</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
+<a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a>    <span class="n">cached_prefixes</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">set</span><span class="p">)</span>
+<a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a>
+<a id="__codelineno-2-20" name="__codelineno-2-20" href="#__codelineno-2-20"></a>
+<a id="__codelineno-2-21" name="__codelineno-2-21" href="#__codelineno-2-21"></a><span class="k">class</span><span class="w"> </span><span class="nc">Router</span><span class="p">:</span>
+<a id="__codelineno-2-22" name="__codelineno-2-22" href="#__codelineno-2-22"></a><span class="w">    </span><span class="sd">"""Routes prompts across multiple inference workers."""</span>
+<a id="__codelineno-2-23" name="__codelineno-2-23" href="#__codelineno-2-23"></a>
+<a id="__codelineno-2-24" name="__codelineno-2-24" href="#__codelineno-2-24"></a>    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">workers</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">WorkerInfo</span><span class="p">],</span> <span class="n">max_load_skew</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">3</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<a id="__codelineno-2-25" name="__codelineno-2-25" href="#__codelineno-2-25"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">workers</span> <span class="o">=</span> <span class="n">workers</span>
+<a id="__codelineno-2-26" name="__codelineno-2-26" href="#__codelineno-2-26"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">max_load_skew</span> <span class="o">=</span> <span class="n">max_load_skew</span>
+<a id="__codelineno-2-27" name="__codelineno-2-27" href="#__codelineno-2-27"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">_rr_index</span> <span class="o">=</span> <span class="mi">0</span>
+<a id="__codelineno-2-28" name="__codelineno-2-28" href="#__codelineno-2-28"></a>
+<a id="__codelineno-2-29" name="__codelineno-2-29" href="#__codelineno-2-29"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">_healthy_workers</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">WorkerInfo</span><span class="p">]:</span>
+<a id="__codelineno-2-30" name="__codelineno-2-30" href="#__codelineno-2-30"></a>        <span class="n">healthy</span> <span class="o">=</span> <span class="p">[</span><span class="n">w</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">workers</span> <span class="k">if</span> <span class="n">w</span><span class="o">.</span><span class="n">healthy</span><span class="p">]</span>
+<a id="__codelineno-2-31" name="__codelineno-2-31" href="#__codelineno-2-31"></a>        <span class="k">if</span> <span class="ow">not</span> <span class="n">healthy</span><span class="p">:</span>
+<a id="__codelineno-2-32" name="__codelineno-2-32" href="#__codelineno-2-32"></a>            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">"No healthy workers available"</span><span class="p">)</span>
+<a id="__codelineno-2-33" name="__codelineno-2-33" href="#__codelineno-2-33"></a>        <span class="k">return</span> <span class="n">healthy</span>
+<a id="__codelineno-2-34" name="__codelineno-2-34" href="#__codelineno-2-34"></a>
+<a id="__codelineno-2-35" name="__codelineno-2-35" href="#__codelineno-2-35"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">route_round_robin</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">WorkerInfo</span><span class="p">:</span>
+<a id="__codelineno-2-36" name="__codelineno-2-36" href="#__codelineno-2-36"></a>        <span class="n">healthy</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_healthy_workers</span><span class="p">()</span>
+<a id="__codelineno-2-37" name="__codelineno-2-37" href="#__codelineno-2-37"></a>        <span class="n">chosen</span> <span class="o">=</span> <span class="n">healthy</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">_rr_index</span> <span class="o">%</span> <span class="nb">len</span><span class="p">(</span><span class="n">healthy</span><span class="p">)]</span>
+<a id="__codelineno-2-38" name="__codelineno-2-38" href="#__codelineno-2-38"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">_rr_index</span> <span class="o">+=</span> <span class="mi">1</span>
+<a id="__codelineno-2-39" name="__codelineno-2-39" href="#__codelineno-2-39"></a>        <span class="k">return</span> <span class="n">chosen</span>
+<a id="__codelineno-2-40" name="__codelineno-2-40" href="#__codelineno-2-40"></a>
+<a id="__codelineno-2-41" name="__codelineno-2-41" href="#__codelineno-2-41"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">route_least_loaded</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">WorkerInfo</span><span class="p">:</span>
+<a id="__codelineno-2-42" name="__codelineno-2-42" href="#__codelineno-2-42"></a>        <span class="n">healthy</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_healthy_workers</span><span class="p">()</span>
+<a id="__codelineno-2-43" name="__codelineno-2-43" href="#__codelineno-2-43"></a>        <span class="k">return</span> <span class="nb">min</span><span class="p">(</span><span class="n">healthy</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">w</span><span class="p">:</span> <span class="n">w</span><span class="o">.</span><span class="n">active_requests</span><span class="p">)</span>
+<a id="__codelineno-2-44" name="__codelineno-2-44" href="#__codelineno-2-44"></a>
+<a id="__codelineno-2-45" name="__codelineno-2-45" href="#__codelineno-2-45"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">route_cache_aware</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">prompt</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">WorkerInfo</span><span class="p">,</span> <span class="nb">bool</span><span class="p">]:</span>
+<a id="__codelineno-2-46" name="__codelineno-2-46" href="#__codelineno-2-46"></a><span class="w">        </span><span class="sd">"""Route to a worker holding this prompt's prefix cache, unless it is overloaded.</span>
+<a id="__codelineno-2-47" name="__codelineno-2-47" href="#__codelineno-2-47"></a>
+<a id="__codelineno-2-48" name="__codelineno-2-48" href="#__codelineno-2-48"></a><span class="sd">        Returns (chosen_worker, was_cache_hit).</span>
+<a id="__codelineno-2-49" name="__codelineno-2-49" href="#__codelineno-2-49"></a><span class="sd">        """</span>
+<a id="__codelineno-2-50" name="__codelineno-2-50" href="#__codelineno-2-50"></a>        <span class="n">healthy</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_healthy_workers</span><span class="p">()</span>
+<a id="__codelineno-2-51" name="__codelineno-2-51" href="#__codelineno-2-51"></a>        <span class="n">pkey</span> <span class="o">=</span> <span class="n">prefix_key</span><span class="p">(</span><span class="n">prompt</span><span class="p">)</span>
+<a id="__codelineno-2-52" name="__codelineno-2-52" href="#__codelineno-2-52"></a>        <span class="n">min_load</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">w</span><span class="o">.</span><span class="n">active_requests</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">healthy</span><span class="p">)</span>
+<a id="__codelineno-2-53" name="__codelineno-2-53" href="#__codelineno-2-53"></a>
+<a id="__codelineno-2-54" name="__codelineno-2-54" href="#__codelineno-2-54"></a>        <span class="n">cache_holders</span> <span class="o">=</span> <span class="p">[</span>
+<a id="__codelineno-2-55" name="__codelineno-2-55" href="#__codelineno-2-55"></a>            <span class="n">w</span>
+<a id="__codelineno-2-56" name="__codelineno-2-56" href="#__codelineno-2-56"></a>            <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">healthy</span>
+<a id="__codelineno-2-57" name="__codelineno-2-57" href="#__codelineno-2-57"></a>            <span class="k">if</span> <span class="n">pkey</span> <span class="ow">in</span> <span class="n">w</span><span class="o">.</span><span class="n">cached_prefixes</span> <span class="ow">and</span> <span class="p">(</span><span class="n">w</span><span class="o">.</span><span class="n">active_requests</span> <span class="o">-</span> <span class="n">min_load</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">max_load_skew</span>
+<a id="__codelineno-2-58" name="__codelineno-2-58" href="#__codelineno-2-58"></a>        <span class="p">]</span>
+<a id="__codelineno-2-59" name="__codelineno-2-59" href="#__codelineno-2-59"></a>        <span class="k">if</span> <span class="n">cache_holders</span><span class="p">:</span>
+<a id="__codelineno-2-60" name="__codelineno-2-60" href="#__codelineno-2-60"></a>            <span class="n">chosen</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">cache_holders</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">w</span><span class="p">:</span> <span class="n">w</span><span class="o">.</span><span class="n">active_requests</span><span class="p">)</span>
+<a id="__codelineno-2-61" name="__codelineno-2-61" href="#__codelineno-2-61"></a>            <span class="k">return</span> <span class="n">chosen</span><span class="p">,</span> <span class="kc">True</span>
+<a id="__codelineno-2-62" name="__codelineno-2-62" href="#__codelineno-2-62"></a>
+<a id="__codelineno-2-63" name="__codelineno-2-63" href="#__codelineno-2-63"></a>        <span class="c1"># Spill over to least-loaded worker and record warm prefix affinity</span>
+<a id="__codelineno-2-64" name="__codelineno-2-64" href="#__codelineno-2-64"></a>        <span class="n">chosen</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">healthy</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">w</span><span class="p">:</span> <span class="n">w</span><span class="o">.</span><span class="n">active_requests</span><span class="p">)</span>
+<a id="__codelineno-2-65" name="__codelineno-2-65" href="#__codelineno-2-65"></a>        <span class="n">chosen</span><span class="o">.</span><span class="n">cached_prefixes</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">pkey</span><span class="p">)</span>
+<a id="__codelineno-2-66" name="__codelineno-2-66" href="#__codelineno-2-66"></a>        <span class="k">return</span> <span class="n">chosen</span><span class="p">,</span> <span class="kc">False</span>
+</code></pre></div>
+</details>
+<details class="example">
+<summary><code>tests/test_post11_routing.py</code></summary>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="sd">"""Tests for Post 11: round-robin, least-loaded, and prefix-cache-aware routing."""</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">mini_infer.distributed.router</span><span class="w"> </span><span class="kn">import</span> <span class="n">Router</span><span class="p">,</span> <span class="n">WorkerInfo</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_router_strategies_and_overload_spillover</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>    <span class="n">w0</span> <span class="o">=</span> <span class="n">WorkerInfo</span><span class="p">(</span><span class="s2">"w0"</span><span class="p">,</span> <span class="n">active_requests</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>    <span class="n">w1</span> <span class="o">=</span> <span class="n">WorkerInfo</span><span class="p">(</span><span class="s2">"w1"</span><span class="p">,</span> <span class="n">active_requests</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a>    <span class="n">w2</span> <span class="o">=</span> <span class="n">WorkerInfo</span><span class="p">(</span><span class="s2">"w2"</span><span class="p">,</span> <span class="n">active_requests</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a>    <span class="n">router</span> <span class="o">=</span> <span class="n">Router</span><span class="p">([</span><span class="n">w0</span><span class="p">,</span> <span class="n">w1</span><span class="p">,</span> <span class="n">w2</span><span class="p">],</span> <span class="n">max_load_skew</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+<a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a>
+<a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a>    <span class="c1"># Round-robin cycles cleanly</span>
+<a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a>    <span class="n">rr</span> <span class="o">=</span> <span class="p">[</span><span class="n">router</span><span class="o">.</span><span class="n">route_round_robin</span><span class="p">()</span><span class="o">.</span><span class="n">worker_id</span> <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">4</span><span class="p">)]</span>
+<a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a>    <span class="k">assert</span> <span class="n">rr</span> <span class="o">==</span> <span class="p">[</span><span class="s2">"w0"</span><span class="p">,</span> <span class="s2">"w1"</span><span class="p">,</span> <span class="s2">"w2"</span><span class="p">,</span> <span class="s2">"w0"</span><span class="p">]</span>
+<a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a>
+<a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a>    <span class="c1"># Cache-aware: first request misses and warms w0; second request hits w0!</span>
+<a id="__codelineno-3-17" name="__codelineno-3-17" href="#__codelineno-3-17"></a>    <span class="n">sys_prompt</span> <span class="o">=</span> <span class="s2">"You are a helpful AI infrastructure assistant. Explain: "</span>
+<a id="__codelineno-3-18" name="__codelineno-3-18" href="#__codelineno-3-18"></a>    <span class="n">first</span><span class="p">,</span> <span class="n">hit1</span> <span class="o">=</span> <span class="n">router</span><span class="o">.</span><span class="n">route_cache_aware</span><span class="p">(</span><span class="n">sys_prompt</span> <span class="o">+</span> <span class="s2">"what is gRPC?"</span><span class="p">)</span>
+<a id="__codelineno-3-19" name="__codelineno-3-19" href="#__codelineno-3-19"></a>    <span class="k">assert</span> <span class="n">hit1</span> <span class="ow">is</span> <span class="kc">False</span>
+<a id="__codelineno-3-20" name="__codelineno-3-20" href="#__codelineno-3-20"></a>    <span class="n">second</span><span class="p">,</span> <span class="n">hit2</span> <span class="o">=</span> <span class="n">router</span><span class="o">.</span><span class="n">route_cache_aware</span><span class="p">(</span><span class="n">sys_prompt</span> <span class="o">+</span> <span class="s2">"what is PagedAttention?"</span><span class="p">)</span>
+<a id="__codelineno-3-21" name="__codelineno-3-21" href="#__codelineno-3-21"></a>    <span class="k">assert</span> <span class="n">hit2</span> <span class="ow">is</span> <span class="kc">True</span>
+<a id="__codelineno-3-22" name="__codelineno-3-22" href="#__codelineno-3-22"></a>    <span class="k">assert</span> <span class="n">second</span><span class="o">.</span><span class="n">worker_id</span> <span class="o">==</span> <span class="n">first</span><span class="o">.</span><span class="n">worker_id</span>
+<a id="__codelineno-3-23" name="__codelineno-3-23" href="#__codelineno-3-23"></a>
+<a id="__codelineno-3-24" name="__codelineno-3-24" href="#__codelineno-3-24"></a>    <span class="c1"># Overload spillover: if the cache holder gets 5 active requests while others have 0,</span>
+<a id="__codelineno-3-25" name="__codelineno-3-25" href="#__codelineno-3-25"></a>    <span class="c1"># router spills over to a lightly loaded worker to protect tail latency!</span>
+<a id="__codelineno-3-26" name="__codelineno-3-26" href="#__codelineno-3-26"></a>    <span class="n">first</span><span class="o">.</span><span class="n">active_requests</span> <span class="o">=</span> <span class="mi">5</span>
+<a id="__codelineno-3-27" name="__codelineno-3-27" href="#__codelineno-3-27"></a>    <span class="n">third</span><span class="p">,</span> <span class="n">hit3</span> <span class="o">=</span> <span class="n">router</span><span class="o">.</span><span class="n">route_cache_aware</span><span class="p">(</span><span class="n">sys_prompt</span> <span class="o">+</span> <span class="s2">"what is CUDA?"</span><span class="p">)</span>
+<a id="__codelineno-3-28" name="__codelineno-3-28" href="#__codelineno-3-28"></a>    <span class="k">assert</span> <span class="n">hit3</span> <span class="ow">is</span> <span class="kc">False</span>
+<a id="__codelineno-3-29" name="__codelineno-3-29" href="#__codelineno-3-29"></a>    <span class="k">assert</span> <span class="n">third</span><span class="o">.</span><span class="n">worker_id</span> <span class="o">!=</span> <span class="n">first</span><span class="o">.</span><span class="n">worker_id</span>
+</code></pre></div>
+</details>
+<h2 id="11-interview-corner" class="ti-num"><span class="ti-secnum">11.</span>Interview Corner<a class="headerlink" href="#11-interview-corner" title="Permanent link">&para;</a></h2>
+<ol>
+<li>
+<p><strong>Explain prefix-cache-aware routing and why it needs an overload spillover threshold.</strong> <em>(know deeply)</em></p>
+<ul>
+<li><strong>Strong answer:</strong> Routing prompts with matching prefixes to the same worker avoids repeating expensive prefills. However, strict hashing creates hot spots when many users share one popular system prompt. Adding a load-skew threshold (<code>max_load_skew</code>) spills excess traffic onto lightly loaded workers, automatically replicating hot prefixes across the cluster.</li>
+<li><strong>Likely follow-up:</strong> <em>What happens if the router's cache map is slightly out of date?</em> (Just a harmless cache miss—the worker prefills normally and returns the exact same answer; we explore this in Post 13.)</li>
+</ul>
+</li>
+<li>
+<p><strong>Why is "least-outstanding-requests" better than round-robin for LLMs, and what is its blind spot?</strong> <em>(know deeply)</em></p>
+<ul>
+<li><strong>Strong answer:</strong> Because LLM request durations vary by 10x–100x, round-robin stacks slow requests onto unlucky workers while least-outstanding steers new work to idle workers. Its blind spot is treating a 10-token prompt and a 32,000-token prompt as equal load ("1 request")—which is why production routers track queued tokens and KV cache utilization instead.</li>
+<li><strong>Likely follow-up:</strong> <em>How does Power of Two Choices help when multiple routers exist?</em> (It prevents synchronized herds from all picking the same single worker.)</li>
+</ul>
+</li>
+<li>
+<p><strong>How do production routers like SGLang Router or vLLM's KV-event router know which prefixes live on each worker?</strong> <em>(working knowledge)</em></p>
+<ul>
+<li><strong>Strong answer:</strong> Either the router keeps an approximate local prefix trie updated whenever it routes a prompt (zero worker traffic, slightly stale on eviction), or workers publish lightweight KV block-added/evicted events to the router asynchronously.</li>
+<li><strong>Likely follow-up:</strong> <em>Which approach scales better with multiple routers?</em> (Workers publishing KV events to a shared soft-state cache or router broadcast.)</li>
+</ul>
+</li>
+<li>
+<p><strong>Why is predicted-TTFT routing even better than a fixed <code>max_load_skew</code>?</strong> <em>(working knowledge)</em></p>
+<ul>
+<li><strong>Strong answer:</strong> A 10,000-token cache hit saves 500 ms of prefill (worth waiting 150 ms in queue), whereas a 50-token cache hit saves only 2 ms (not worth waiting 50 ms in queue). Scoring workers by estimated <code>queue_delay + uncached_prefill_time</code> makes the mathematically right choice for both short and long prompts.</li>
+<li><strong>Likely follow-up:</strong> <em>What metric do you need from workers to compute <code>queue_delay</code>?</em> (Current <code>queued_tokens</code> waiting for prefill.)</li>
+</ul>
+</li>
+<li>
+<p><strong>Does consistent hashing help LLM inference routing?</strong> <em>(just recognise)</em></p>
+<ul>
+<li><strong>Strong answer:</strong> Consistent hashing on prefix hashes minimizes cache reshuffling when a worker joins or leaves the cluster (only <span class="arithmatex">\(1/W\)</span> of keys move instead of almost all keys under <code>hash % W</code>), and bounded-load consistent hashing naturally adds spillover.</li>
+<li><strong>Likely follow-up:</strong> <em>What if one single key gets 50% of all traffic?</em> (Consistent hashing still needs bounded-load spillover to replicate that single hot key across multiple workers.)</li>
+</ul>
+</li>
+</ol>
+<h2 id="12-recap" class="ti-num"><span class="ti-secnum">12.</span>Recap<a class="headerlink" href="#12-recap" title="Permanent link">&para;</a></h2>
+<p><strong>Key points</strong></p>
+<ul>
+<li>Round-robin destroys prefix cache hit rates; strict sticky hashing creates hot spots.</li>
+<li>Cache-aware routing with overload spillover (<code>max_load_skew</code>) captures prefix-cache hits while automatically replicating hot prefixes under heavy load.</li>
+<li>Scoring workers by estimated TTFT (queue wait + uncached prefill) + KV headroom is the gold standard in production LLM routers.</li>
+</ul>
+<p><strong>Self-check</strong></p>
+<ul>
+<li>How does <code>route_cache_aware</code> in <code>mini_infer/distributed/router.py</code> automatically replicate a hot prefix to a second worker?</li>
+<li>Why is hashing only <code>prompt[:32]</code> risky in real production traffic?</li>
+</ul>
+<p><strong>Further reading</strong></p>
+<ol>
+<li><a href="https://jax-ml.github.io/scaling-book/inference/">All About Transformer Inference — How To Scale Your Model</a> — read "Prefix caching" and affinity routing trade-offs.</li>
+<li><a href="https://github.com/vllm-project/vllm/blob/main/vllm/v1/engine/async_llm.py">vLLM V1 <code>AsyncLLM</code> (<code>vllm/v1/engine/async_llm.py</code>)</a> — look at <code>get_kv_event_sources()</code> for cluster KV-cache event publishing.</li>
+<li><a href="https://www.baseten.co/inference-engineering/book/">Inference Engineering</a> (Philip Kiely, Baseten Books, 2026) — multi-replica serving and routing.</li>
+</ol>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../post10/" class="md-footer__link md-footer__link--prev" aria-label="Previous: 10. Sockets, RPC &amp; gRPC">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                10. Sockets, RPC & gRPC
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <div class="ti-footpos">Post 11 of 20</div><a href="../post12/" class="md-footer__link md-footer__link--next" aria-label="Next: 12. Failures &amp; Stream Recovery">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                12. Failures & Stream Recovery
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.instant", "navigation.sections", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.tabs.link"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../javascripts/mathjax.js"></script>
+      
+        <script src="https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js"></script>
+      
+    
+  </body>
+</html>

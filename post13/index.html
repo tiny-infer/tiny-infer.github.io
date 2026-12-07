@@ -1,0 +1,2220 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="A 20-post hands-on course: build, explain, and debug a distributed LLM inference engine.">
+      
+      
+      
+        <link rel="canonical" href="https://tiny-infer.github.io/post13/">
+      
+      
+        <link rel="prev" href="../post12/">
+      
+      
+        <link rel="next" href="../post14/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>13. Replication & Consistency - tiny-infer</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Source+Serif+4:300,300i,400,400i,700,700i%7CRed+Hat+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Source Serif 4";--md-code-font:"Red Hat Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../stylesheets/tiny-infer.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  <!-- Keep this study guide out of search engines; it is shared by link only. -->
+  <meta name="robots" content="noindex, nofollow">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#post-13-replication-and-consistency-only-as-much-as-this-system-needs" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="tiny-infer" class="md-header__button md-logo" aria-label="tiny-infer" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 19v-3h8v3zm-4.5-6L2.47 7h4.24l4.96 4.95c.58.59.58 1.55 0 2.12L6.74 19H2.5z"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            tiny-infer
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              13. Replication & Consistency
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <div class="ti-runhead" aria-hidden="true">Post 13 of 20  ·  Phase 3: Distributed Serving</div><form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="tiny-infer" class="md-nav__button md-logo" aria-label="tiny-infer" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 19v-3h8v3zm-4.5-6L2.47 7h4.24l4.96 4.95c.58.59.58 1.55 0 2.12L6.74 19H2.5z"/></svg>
+
+    </a>
+    tiny-infer
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Home
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Setup (Windows, macOS, Linux)
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../labs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      How the Labs Work
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Phase 1: How One Request Works
+    
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    
+      Phase 1: How One Request Works
+    
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post01/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">1.</span>Request Lifecycle
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post02/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">2.</span>Inference by Hand
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post03/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">3.</span>Prefill, Decode & KV Cache
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Phase 2: Single-Node Engine
+    
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    
+      Phase 2: Single-Node Engine
+    
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post04/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">4.</span>HTTP, Async & Streaming
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post05/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">5.</span>Processes, Threads & GIL
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post06/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">6.</span>Queues & Continuous Batching
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post07/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">7.</span>Scheduling & Preemption
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post08/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">8.</span>PagedAttention & Prefix Cache
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post09/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">9.</span>Measuring & Prometheus
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Phase 3: Distributed Serving
+    
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    
+      Phase 3: Distributed Serving
+    
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post10/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">10.</span>Sockets, RPC & gRPC
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post11/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">11.</span>Multi-Worker & Cache Routing
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post12/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">12.</span>Failures & Stream Recovery
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">13.</span>Replication & Consistency
+    
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">13.</span>Replication & Consistency
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-the-problem" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">1.</span>The Problem
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-intuition" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">2.</span>Intuition
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-how-it-really-works" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">3.</span>How It Really Works
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-math-where-it-matters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">4.</span>Math Where It Matters
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">5.</span>Code
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-trade-offs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">6.</span>Trade-offs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-how-real-systems-do-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">7.</span>How Real Systems Do It
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-break-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">8.</span>Break It
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-exercises" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">9.</span>Exercises
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="9.Exercises">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#easy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Easy
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#medium" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Medium
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#hard" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hard
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#challenge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Challenge
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-add-to-mini-infer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">10.</span>Add to mini-infer
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="10.Add to mini-infer">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#full-source-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Full source code
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11-interview-corner" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">11.</span>Interview Corner
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#12-recap" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">12.</span>Recap
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Phase 4: GPUs & Scale-Out
+    
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    
+      Phase 4: GPUs & Scale-Out
+    
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post14/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">14.</span>GPU Architecture & Roofline
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post15/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">15.</span>CUDA from Zero
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post16/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">16.</span>Triton & FlashAttention
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post17/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">17.</span>Quantization & Speculative Decoding
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post18/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">18.</span>Parallelism & Disaggregation
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Phase 5: Production & Interviews
+    
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    
+      Phase 5: Production & Interviews
+    
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post19/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">19.</span>Docker, Kubernetes & Autoscaling
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post20/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">20.</span>Final System Design & Interview
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-the-problem" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">1.</span>The Problem
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-intuition" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">2.</span>Intuition
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-how-it-really-works" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">3.</span>How It Really Works
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-math-where-it-matters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">4.</span>Math Where It Matters
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">5.</span>Code
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-trade-offs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">6.</span>Trade-offs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-how-real-systems-do-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">7.</span>How Real Systems Do It
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-break-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">8.</span>Break It
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-exercises" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">9.</span>Exercises
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="9.Exercises">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#easy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Easy
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#medium" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Medium
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#hard" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hard
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#challenge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Challenge
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-add-to-mini-infer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">10.</span>Add to mini-infer
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="10.Add to mini-infer">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#full-source-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Full source code
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11-interview-corner" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">11.</span>Interview Corner
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#12-recap" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">12.</span>Recap
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="post-13-replication-and-consistency-only-as-much-as-this-system-needs"><span class="ti-sr">Post 13: </span>Replication and Consistency — Only as Much as This System Needs<a class="headerlink" href="#post-13-replication-and-consistency-only-as-much-as-this-system-needs" title="Permanent link">&para;</a></h1><p class="ti-meta"><span class="ti-pos">Post 13 of 20  ·  Phase 3: Distributed Serving</span><span>Lab 13 · hands-on version coming</span><span>about 11 min read</span></p>
+<h2 id="1-the-problem" class="ti-num"><span class="ti-secnum">1.</span>The Problem<a class="headerlink" href="#1-the-problem" title="Permanent link">&para;</a></h2>
+<p>In Post 11, you added a cache-aware Router. Now you scale out to <strong>3 Router replicas</strong> (so the router itself is not a single point of failure) sitting in front of <strong>16 GPU Workers</strong>.</p>
+<p>A teammate suggests: <em>"Let's put the prefix-cache directory in a strongly consistent Raft database (like etcd) and synchronously commit every KV block allocation and eviction across all 3 routers before running every forward pass!"</em></p>
+<p>If you do that, your inference cluster grinds to a halt: every single prefill and LRU block eviction now pays a 5–20 ms distributed consensus round-trip! Even worse, if the consensus database has a brief leader election, <strong>all 16 healthy GPUs freeze</strong>.</p>
+<p>Why? Because your teammate applied <strong>banking consistency</strong> to <strong>cache-hint state</strong>. Knowing <em>which</em> state in an LLM inference system needs strong consistency—and which state only needs cheap <strong>eventually consistent soft state</strong>—is a core distributed systems skill.</p>
+<h2 id="2-intuition" class="ti-num"><span class="ti-secnum">2.</span>Intuition<a class="headerlink" href="#2-intuition" title="Permanent link">&para;</a></h2>
+<p>Compare two pieces of information in a hotel:</p>
+<ul>
+<li><strong>Room billing (strong consistency):</strong> Charging a guest's credit card or assigning Room 402 must never double-book or lose a payment. It needs strict transactions.</li>
+<li><strong>Which elevator is closest to Floor 4 (soft state / eventual consistency):</strong> If the hallway display is 1 second out of date and sends you to Elevator B instead of Elevator A, you wait 3 extra seconds—nobody loses money, and no wrong answer is returned!</li>
+</ul>
+<p>In an LLM inference cluster:</p>
+<ul>
+<li><strong>Model weights</strong> are <strong>immutable</strong> (read-only snapshots per model version)—trivial to replicate across 100 GPUs with zero write conflicts!</li>
+<li><strong>Per-request KV caches</strong> are <strong>ephemeral</strong> (live only in one GPU's VRAM for seconds) and <strong>recomputable</strong> (if lost, recompute from tokens).</li>
+<li><strong>Prefix-cache routing tables</strong> are <strong>soft state</strong> (pure performance hints with TTLs). A stale entry only causes a harmless cache miss—never wrong output!</li>
+</ul>
+<p><strong>Where this analogy stops being true:</strong></p>
+<ul>
+<li><strong>Billing, API keys, and rate limits</strong> <em>do</em> live in the control plane outside the inference hot path, and <em>those</em> use strongly consistent databases—never put them in the inner decode loop.</li>
+</ul>
+<h2 id="3-how-it-really-works" class="ti-num"><span class="ti-secnum">3.</span>How It Really Works<a class="headerlink" href="#3-how-it-really-works" title="Permanent link">&para;</a></h2>
+<pre class="mermaid"><code>flowchart TD
+    subgraph Routers["Stateless Router Replicas (Horizontally Scaled)"]
+        R1["Router 1 (Local SoftStateCacheDirectory)"]
+        R2["Router 2 (Local SoftStateCacheDirectory)"]
+    end
+    subgraph Workers["Stateful GPU Workers (Immutable Weights + Ephemeral KV Cache)"]
+        W0["Worker 0 (v1 weights, KV blocks)"]
+        W1["Worker 1 (v1 weights, KV blocks)"]
+    end
+    W0 -.-&gt;|"Async periodic prefix report / KV events (TTL=60s)"| R1
+    W0 -.-&gt;|"Async periodic prefix report / KV events (TTL=60s)"| R2
+    W1 -.-&gt;|"Async periodic prefix report / KV events (TTL=60s)"| R1
+    W1 -.-&gt;|"Async periodic prefix report / KV events (TTL=60s)"| R2</code></pre>
+<p>Notice how cleanly every piece of state in <code>mini-infer</code> classifies:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">State in <code>mini-infer</code></th>
+<th style="text-align: left;">Mutability</th>
+<th style="text-align: left;">Consistency Needed</th>
+<th style="text-align: left;">Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Model weights</td>
+<td style="text-align: left;">Immutable (versioned)</td>
+<td style="text-align: left;">Version pin (e.g., <code>v1</code> vs <code>v2</code>)</td>
+<td style="text-align: left;">Read-only during serving; rolling deploys swap pods cleanly</td>
+</tr>
+<tr>
+<td style="text-align: left;">Active KV cache</td>
+<td style="text-align: left;">Ephemeral, worker-local</td>
+<td style="text-align: left;">Single-owner (one worker)</td>
+<td style="text-align: left;">Never replicated across GPUs during decode; rebuilt on failover</td>
+</tr>
+<tr>
+<td style="text-align: left;">Prefix cache directory</td>
+<td style="text-align: left;">Soft state (TTL hints)</td>
+<td style="text-align: left;">Eventual consistency</td>
+<td style="text-align: left;">Stale hit = harmless cache miss; avoids consensus latency</td>
+</tr>
+<tr>
+<td style="text-align: left;">Active worker list</td>
+<td style="text-align: left;">Soft state (heartbeats)</td>
+<td style="text-align: left;">Eventual consistency (TTL lease)</td>
+<td style="text-align: left;">Fast circuit breaker handles any 1-second lag</td>
+</tr>
+<tr>
+<td style="text-align: left;">API keys / billing / quotas</td>
+<td style="text-align: left;">Durable business state</td>
+<td style="text-align: left;">Strong consistency (DB)</td>
+<td style="text-align: left;">Handled asynchronously or at gateway edge, never per token</td>
+</tr>
+</tbody>
+</table>
+<h2 id="4-math-where-it-matters" class="ti-num"><span class="ti-secnum">4.</span>Math Where It Matters<a class="headerlink" href="#4-math-where-it-matters" title="Permanent link">&para;</a></h2>
+<p><strong>Cost of strong consensus vs. soft-state staleness:</strong></p>
+<p>Define:</p>
+<ul>
+<li><span class="arithmatex">\(T_{\text{raft}}\)</span>: synchronous consensus write latency per KV block update (typically <span class="arithmatex">\(5\text{–}15\text{ ms}\)</span>).</li>
+<li><span class="arithmatex">\(p_{\text{stale}}\)</span>: probability that a soft-state TTL directory has a stale entry (say <span class="arithmatex">\(2\% = 0.02\)</span>).</li>
+<li><span class="arithmatex">\(T_{\text{miss}}\)</span>: extra prefill latency on a false cache hit (say <span class="arithmatex">\(50\text{ ms}\)</span>).</li>
+</ul>
+<p>Expected routing overhead per request:</p>
+<ul>
+<li><strong>Strongly consistent directory:</strong> Always pays <span class="arithmatex">\(T_{\text{raft}} = \mathbf{10\text{ ms}}\)</span> on <em>100%</em> of requests (plus throughput bottlenecks on the consensus leader).</li>
+<li><strong>Eventually consistent soft state:</strong> Pays <span class="arithmatex">\(p_{\text{stale}} \cdot T_{\text{miss}} = 0.02 \times 50 = \mathbf{1.0\text{ ms}}\)</span> expected penalty—<strong>10x cheaper</strong>, with zero single-leader bottleneck and zero availability risk if a router restarts!</li>
+</ul>
+<h2 id="5-code" class="ti-num"><span class="ti-secnum">5.</span>Code<a class="headerlink" href="#5-code" title="Permanent link">&para;</a></h2>
+<p>Look at <code>SoftStateCacheDirectory</code> in <code>mini_infer/distributed/cluster_state.py</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">SoftStateCacheDirectory</span><span class="p">:</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span><span class="sd">"""Eventually consistent, TTL-expiring directory of which workers hold which prefixes."""</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ttl_s</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">60.0</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">ttl_s</span> <span class="o">=</span> <span class="n">ttl_s</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">_entries</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">report_prefix</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">worker_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">prefix_hash</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">_entries</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">prefix_hash</span><span class="p">,</span> <span class="p">{})[</span><span class="n">worker_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">now</span>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">lookup_workers</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">prefix_hash</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>        <span class="n">holders</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_entries</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">prefix_hash</span><span class="p">,</span> <span class="p">{})</span>
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>        <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">wid</span> <span class="k">for</span> <span class="n">wid</span><span class="p">,</span> <span class="n">ts</span> <span class="ow">in</span> <span class="n">holders</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="p">(</span><span class="n">now</span> <span class="o">-</span> <span class="n">ts</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">ttl_s</span><span class="p">)</span>
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">prune_expired</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>        <span class="n">removed</span> <span class="o">=</span> <span class="mi">0</span>
+<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>        <span class="k">for</span> <span class="n">pkey</span> <span class="ow">in</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_entries</span><span class="o">.</span><span class="n">keys</span><span class="p">()):</span>
+<a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a>            <span class="n">holders</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_entries</span><span class="p">[</span><span class="n">pkey</span><span class="p">]</span>
+<a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a>            <span class="k">for</span> <span class="n">wid</span> <span class="ow">in</span> <span class="nb">list</span><span class="p">(</span><span class="n">holders</span><span class="o">.</span><span class="n">keys</span><span class="p">()):</span>
+<a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a>                <span class="k">if</span> <span class="p">(</span><span class="n">now</span> <span class="o">-</span> <span class="n">holders</span><span class="p">[</span><span class="n">wid</span><span class="p">])</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">ttl_s</span><span class="p">:</span>
+<a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a>                    <span class="k">del</span> <span class="n">holders</span><span class="p">[</span><span class="n">wid</span><span class="p">]</span>
+<a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a>                    <span class="n">removed</span> <span class="o">+=</span> <span class="mi">1</span>
+<a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a>            <span class="k">if</span> <span class="ow">not</span> <span class="n">holders</span><span class="p">:</span>
+<a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a>                <span class="k">del</span> <span class="bp">self</span><span class="o">.</span><span class="n">_entries</span><span class="p">[</span><span class="n">pkey</span><span class="p">]</span>
+<a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a>        <span class="k">return</span> <span class="n">removed</span>
+</code></pre></div>
+<p><strong>Observed test output (tested in Python 3.11):</strong></p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>PASSED: tests/test_post13_consistency.py::test_soft_state_directory_ttl_and_pruning
+</code></pre></div>
+<p>Notice there are no locks across machines, no leader election, and no crash-recovery disk logs: if a router crashes and restarts empty, workers' periodic reports naturally repopulate its <code>SoftStateCacheDirectory</code> within seconds!</p>
+<h2 id="6-trade-offs" class="ti-num"><span class="ti-secnum">6.</span>Trade-offs<a class="headerlink" href="#6-trade-offs" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Approach</th>
+<th style="text-align: left;">What you gain</th>
+<th style="text-align: left;">What you pay</th>
+<th style="text-align: left;">When not to use it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Soft-state TTL directory</td>
+<td style="text-align: left;">Zero consensus latency, high availability, self-healing on restart</td>
+<td style="text-align: left;">Brief staleness (occasional cache misses after LRU eviction)</td>
+<td style="text-align: left;">Billing, quotas, or anything where stale reads cause wrong results</td>
+</tr>
+<tr>
+<td style="text-align: left;">Strong consistency (Raft/etcd)</td>
+<td style="text-align: left;">Linearizable single source of truth</td>
+<td style="text-align: left;">Latency overhead, leader bottleneck, reduced availability during partitions</td>
+<td style="text-align: left;">High-frequency KV block cache tracking</td>
+</tr>
+</tbody>
+</table>
+<h2 id="7-how-real-systems-do-it" class="ti-num"><span class="ti-secnum">7.</span>How Real Systems Do It<a class="headerlink" href="#7-how-real-systems-do-it" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>vLLM &amp; SGLang routers:</strong> Treat prefix-cache location tables as soft state (async KV events or router-local approximate Radix Trees).</li>
+<li><strong>Rolling model weight updates:</strong> Look at <code>update_weight_version()</code> and <code>pause_generation()</code> in <a href="https://github.com/vllm-project/vllm/blob/main/vllm/v1/engine/async_llm.py"><code>vllm/v1/engine/async_llm.py</code></a>: when weights change (for example, during RLHF training or a new model release), the engine explicitly clears the prefix cache (<code>clear_cache=True</code>) and tags outputs with <code>weight_version</code> so a request never mixes KV blocks computed by <code>v1</code> weights with decode steps from <code>v2</code> weights!</li>
+</ul>
+<h2 id="8-break-it" class="ti-num"><span class="ti-secnum">8.</span>Break It<a class="headerlink" href="#8-break-it" title="Permanent link">&para;</a></h2>
+<p><strong>Bug (Mixed Weight Version KV Corruption):</strong> Suppose you upgrade Worker 0 from model weights <code>v1</code> to <code>v2</code> in-place <em>without</em> clearing its prefix cache (and without including <code>weight_version</code> in the prefix hash). Now a request hits a <code>v1</code> KV block and decodes with <code>v2</code> weights—producing silent gibberish!</p>
+<p><strong>Fix:</strong> Always include <code>model_version</code> in block 0's prefix hash (or clear the prefix cache on weight reload, exactly as vLLM's <code>pause_generation(clear_cache=True)</code> does).</p>
+<h2 id="9-exercises" class="ti-num"><span class="ti-secnum">9.</span>Exercises<a class="headerlink" href="#9-exercises" title="Permanent link">&para;</a></h2>
+<h3 id="easy">Easy<a class="headerlink" href="#easy" title="Permanent link">&para;</a></h3>
+<p><strong>1. <em>(Conceptual)</em> Why does a stale entry in <code>SoftStateCacheDirectory</code> never cause a wrong answer from the LLM?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>What does the worker actually do when it receives a prompt whose prefix it already evicted?</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p>The worker's own local <code>BlockManager</code> is the ground truth for what is in its VRAM. If the router's hint was stale, the worker just misses its local cache and prefills the prompt normally—returning the exact right answer, just slightly slower.</p>
+</details>
+<p><strong>2. <em>(Prediction)</em> What happens to <code>SoftStateCacheDirectory</code> memory usage over 30 days if you never call <code>prune_expired()</code>?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Look at <code>_entries</code>: does <code>lookup_workers()</code> delete expired keys?</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p><code>_entries</code> grows without bound (a slow memory leak!), because <code>lookup_workers()</code> only filters out expired entries without deleting them. Running <code>prune_expired()</code> periodically on a background timer bounds memory.</p>
+</details>
+<p><strong>3. <em>(Calculation)</em> If a strongly consistent write takes 12 ms per request and a soft-state miss (25 ms penalty) happens on 4% of requests, which is faster on average and by how much?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Compare <span class="arithmatex">\(12\text{ ms}\)</span> vs. <span class="arithmatex">\(0.04 \times 25\text{ ms}\)</span>.</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p>Soft state costs <span class="arithmatex">\(0.04 \times 25 = \mathbf{1.0\text{ ms}}\)</span> on average vs. <span class="arithmatex">\(12\text{ ms}\)</span> for strong consistency—<strong>12x lower overhead</strong>.</p>
+</details>
+<h3 id="medium">Medium<a class="headerlink" href="#medium" title="Permanent link">&para;</a></h3>
+<p><strong>4. <em>(Conceptual)</em> In the CAP theorem (Consistency, Availability, Partition tolerance), during a brief network partition between Router 1 and Router 2, should an LLM inference cluster prefer Availability (AP) or Consistency (CP) for its routing cache?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Would you rather serve users with slightly lower cache hit rates, or reject 100% of users until the partition heals?</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p><strong>AP (Availability).</strong> Both routers can keep serving requests independently using their local soft state, gracefully degrading cache hit rate rather than going down.</p>
+</details>
+<p><strong>5. <em>(Design)</em> If a worker restarts cleanly after a crash, its VRAM KV cache is now 100% empty. How can it avoid 60 seconds of stale hits in the routers' <code>SoftStateCacheDirectory</code>?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>What happens when the worker starts up with a new <code>worker_instance_id</code> (or sends a <code>RESET</code> event)?</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p>Give every worker boot a fresh <code>epoch</code> / <code>instance_id</code> (or broadcast a <code>cache_cleared</code> message on startup). Routers immediately drop entries belonging to the old epoch.</p>
+</details>
+<p><strong>6. <em>(Debugging)</em> A team deploys a new model version <code>v2</code> using a rolling deployment (replacing 1 worker at a time). During the 5-minute rollout, a user's streaming request fails mid-stream on a <code>v1</code> worker and resumes on a <code>v2</code> worker! Is that safe, and how do you prevent mixing versions in one response?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Think of <code>model_version</code> labels on workers!</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p>Mixing <code>v1</code> and <code>v2</code> mid-sentence produces jarring style/factual shifts. Pin each request to the <code>model_version</code> it started on (blue/green pools or version-tagged routing) so failover only picks backup workers running the same <code>model_version</code>.</p>
+</details>
+<h3 id="hard">Hard<a class="headerlink" href="#hard" title="Permanent link">&para;</a></h3>
+<p><strong>7. <em>(Design)</em> Suppose you run 1,000,000 active prefix blocks across 32 workers. Broadcasting every single block addition/eviction to 10 routers generates millions of messages per minute. How can you cut that network overhead by 100x while keeping soft-state routing effective?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Do routers need to know about <em>every</em> 16-token block, or only coarse prefixes / Bloom filters / sampled updates?</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p>Use two techniques: (1) Only report <strong>coarse prefix hashes</strong> (for example, every 256 or 512 tokens, or only system-prompt prefixes), cutting key count by 16x–32x; (2) batch updates every 1–2 seconds (or push compact Bloom filters per worker).</p>
+</details>
+<p><strong>8. <em>(Conceptual)</em> Contrast the replication strategy of a traditional database (PostgreSQL primary-replica replication) with an LLM inference cluster (8 replicas of Llama-3 8B). Why is scaling read throughput in an LLM cluster so much simpler?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Does an LLM inference request mutate the model weights?</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p>Model weights are 100% read-only! Every GPU replica holds an identical immutable copy of the weights with zero write-ahead logs, zero replication lag, and zero write conflicts. Scaling inference capacity linearly is just adding more read-only replicas behind a smart router.</p>
+</details>
+<h3 id="challenge">Challenge<a class="headerlink" href="#challenge" title="Permanent link">&para;</a></h3>
+<p><strong>9. <em>(System Design)</em> You are serving a multi-turn chat product where users also pay per token (usage billing). Design the boundary between the strongly consistent billing/quota layer and the eventually consistent inference routing layer so that (a) a user cannot exceed their credit limit by 10x in a burst, and (b) the database never slows down token streaming.</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Reserve a small token budget <em>before</em> streaming starts, and settle the exact difference asynchronously <em>after</em> streaming ends!</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<ol>
+<li><strong>Pre-authorization reservation:</strong> Before forwarding to a worker, atomically reserve <code>max_tokens</code> worth of credits (or a cached quota lease in Redis) once per request.</li>
+<li><strong>Zero DB calls during decode:</strong> Stream all tokens at full speed without touching the database.</li>
+<li><strong>Async settlement:</strong> When the stream finishes (with actual <code>N_out &lt;= max_tokens</code>), asynchronously refund <code>(max_tokens - N_out)</code> credits to the billing ledger via an idempotent settlement event.</li>
+</ol>
+</details>
+<h2 id="10-add-to-mini-infer" class="ti-num"><span class="ti-secnum">10.</span>Add to <code>mini-infer</code><a class="headerlink" href="#10-add-to-mini-infer" title="Permanent link">&para;</a></h2>
+<p><strong>Files created:</strong></p>
+<ol>
+<li><code>mini_infer/distributed/cluster_state.py</code> — implements <code>SoftStateCacheDirectory</code> with TTL expiration and pruning.</li>
+<li><code>tests/test_post13_consistency.py</code> — verifies TTL freshness lookups and expired-entry pruning.</li>
+</ol>
+<p><strong>Verify it works:</strong> Run <code>pytest -v</code> (29/29 tests passing across Posts 1–13).</p>
+<h3 id="full-source-code">Full source code<a class="headerlink" href="#full-source-code" title="Permanent link">&para;</a></h3>
+<p>The complete files for this post, pulled from the <code>mini-infer</code> repository each time the site is built, so they always match the tested code. Click a file name to expand it.</p>
+<details class="example">
+<summary><code>mini_infer/distributed/cluster_state.py</code></summary>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="sd">"""Eventually consistent soft-state prefix cache directory (Post 13)."""</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="nd">@dataclass</span>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="k">class</span><span class="w"> </span><span class="nc">CacheEntry</span><span class="p">:</span>
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>    <span class="n">worker_id</span><span class="p">:</span> <span class="nb">str</span>
+<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>    <span class="n">updated_at</span><span class="p">:</span> <span class="nb">float</span>
+<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a>
+<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a>
+<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="k">class</span><span class="w"> </span><span class="nc">SoftStateCacheDirectory</span><span class="p">:</span>
+<a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="w">    </span><span class="sd">"""Eventually consistent, TTL-expiring directory of which workers hold which prefixes.</span>
+<a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a>
+<a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a><span class="sd">    Because KV caches are pure performance hints (a stale entry only causes a harmless</span>
+<a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a><span class="sd">    cache miss, never wrong output), inference routers use lightweight soft state with</span>
+<a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a><span class="sd">    TTLs rather than expensive strong-consistency consensus (Raft/Paxos) on every block.</span>
+<a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a><span class="sd">    """</span>
+<a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a>
+<a id="__codelineno-2-20" name="__codelineno-2-20" href="#__codelineno-2-20"></a>    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ttl_s</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">60.0</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<a id="__codelineno-2-21" name="__codelineno-2-21" href="#__codelineno-2-21"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">ttl_s</span> <span class="o">=</span> <span class="n">ttl_s</span>
+<a id="__codelineno-2-22" name="__codelineno-2-22" href="#__codelineno-2-22"></a>        <span class="c1"># prefix_hash -&gt; {worker_id: updated_at}</span>
+<a id="__codelineno-2-23" name="__codelineno-2-23" href="#__codelineno-2-23"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">_entries</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+<a id="__codelineno-2-24" name="__codelineno-2-24" href="#__codelineno-2-24"></a>
+<a id="__codelineno-2-25" name="__codelineno-2-25" href="#__codelineno-2-25"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">report_prefix</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">worker_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">prefix_hash</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<a id="__codelineno-2-26" name="__codelineno-2-26" href="#__codelineno-2-26"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">_entries</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">prefix_hash</span><span class="p">,</span> <span class="p">{})[</span><span class="n">worker_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">now</span>
+<a id="__codelineno-2-27" name="__codelineno-2-27" href="#__codelineno-2-27"></a>
+<a id="__codelineno-2-28" name="__codelineno-2-28" href="#__codelineno-2-28"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">lookup_workers</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">prefix_hash</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<a id="__codelineno-2-29" name="__codelineno-2-29" href="#__codelineno-2-29"></a>        <span class="n">holders</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_entries</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">prefix_hash</span><span class="p">,</span> <span class="p">{})</span>
+<a id="__codelineno-2-30" name="__codelineno-2-30" href="#__codelineno-2-30"></a>        <span class="n">fresh</span> <span class="o">=</span> <span class="p">[</span><span class="n">wid</span> <span class="k">for</span> <span class="n">wid</span><span class="p">,</span> <span class="n">ts</span> <span class="ow">in</span> <span class="n">holders</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="p">(</span><span class="n">now</span> <span class="o">-</span> <span class="n">ts</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">ttl_s</span><span class="p">]</span>
+<a id="__codelineno-2-31" name="__codelineno-2-31" href="#__codelineno-2-31"></a>        <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">fresh</span><span class="p">)</span>
+<a id="__codelineno-2-32" name="__codelineno-2-32" href="#__codelineno-2-32"></a>
+<a id="__codelineno-2-33" name="__codelineno-2-33" href="#__codelineno-2-33"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">prune_expired</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<a id="__codelineno-2-34" name="__codelineno-2-34" href="#__codelineno-2-34"></a>        <span class="n">removed</span> <span class="o">=</span> <span class="mi">0</span>
+<a id="__codelineno-2-35" name="__codelineno-2-35" href="#__codelineno-2-35"></a>        <span class="k">for</span> <span class="n">pkey</span> <span class="ow">in</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_entries</span><span class="o">.</span><span class="n">keys</span><span class="p">()):</span>
+<a id="__codelineno-2-36" name="__codelineno-2-36" href="#__codelineno-2-36"></a>            <span class="n">holders</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_entries</span><span class="p">[</span><span class="n">pkey</span><span class="p">]</span>
+<a id="__codelineno-2-37" name="__codelineno-2-37" href="#__codelineno-2-37"></a>            <span class="k">for</span> <span class="n">wid</span> <span class="ow">in</span> <span class="nb">list</span><span class="p">(</span><span class="n">holders</span><span class="o">.</span><span class="n">keys</span><span class="p">()):</span>
+<a id="__codelineno-2-38" name="__codelineno-2-38" href="#__codelineno-2-38"></a>                <span class="k">if</span> <span class="p">(</span><span class="n">now</span> <span class="o">-</span> <span class="n">holders</span><span class="p">[</span><span class="n">wid</span><span class="p">])</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">ttl_s</span><span class="p">:</span>
+<a id="__codelineno-2-39" name="__codelineno-2-39" href="#__codelineno-2-39"></a>                    <span class="k">del</span> <span class="n">holders</span><span class="p">[</span><span class="n">wid</span><span class="p">]</span>
+<a id="__codelineno-2-40" name="__codelineno-2-40" href="#__codelineno-2-40"></a>                    <span class="n">removed</span> <span class="o">+=</span> <span class="mi">1</span>
+<a id="__codelineno-2-41" name="__codelineno-2-41" href="#__codelineno-2-41"></a>            <span class="k">if</span> <span class="ow">not</span> <span class="n">holders</span><span class="p">:</span>
+<a id="__codelineno-2-42" name="__codelineno-2-42" href="#__codelineno-2-42"></a>                <span class="k">del</span> <span class="bp">self</span><span class="o">.</span><span class="n">_entries</span><span class="p">[</span><span class="n">pkey</span><span class="p">]</span>
+<a id="__codelineno-2-43" name="__codelineno-2-43" href="#__codelineno-2-43"></a>        <span class="k">return</span> <span class="n">removed</span>
+</code></pre></div>
+</details>
+<details class="example">
+<summary><code>tests/test_post13_consistency.py</code></summary>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="sd">"""Tests for Post 13: soft-state prefix cache directory and TTL expiration."""</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">mini_infer.distributed.cluster_state</span><span class="w"> </span><span class="kn">import</span> <span class="n">SoftStateCacheDirectory</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_soft_state_directory_ttl_and_pruning</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>    <span class="n">directory</span> <span class="o">=</span> <span class="n">SoftStateCacheDirectory</span><span class="p">(</span><span class="n">ttl_s</span><span class="o">=</span><span class="mf">30.0</span><span class="p">)</span>
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>    <span class="n">directory</span><span class="o">.</span><span class="n">report_prefix</span><span class="p">(</span><span class="s2">"w0"</span><span class="p">,</span> <span class="s2">"hash_sys_a"</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="mf">100.0</span><span class="p">)</span>
+<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a>    <span class="n">directory</span><span class="o">.</span><span class="n">report_prefix</span><span class="p">(</span><span class="s2">"w1"</span><span class="p">,</span> <span class="s2">"hash_sys_a"</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="mf">120.0</span><span class="p">)</span>
+<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a>
+<a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a>    <span class="k">assert</span> <span class="n">directory</span><span class="o">.</span><span class="n">lookup_workers</span><span class="p">(</span><span class="s2">"hash_sys_a"</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="mf">125.0</span><span class="p">)</span> <span class="o">==</span> <span class="p">[</span><span class="s2">"w0"</span><span class="p">,</span> <span class="s2">"w1"</span><span class="p">]</span>
+<a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a>    <span class="c1"># At t=135, w0's entry (age 35s &gt; 30s) is stale, w1 (age 15s) is still fresh</span>
+<a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a>    <span class="k">assert</span> <span class="n">directory</span><span class="o">.</span><span class="n">lookup_workers</span><span class="p">(</span><span class="s2">"hash_sys_a"</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="mf">135.0</span><span class="p">)</span> <span class="o">==</span> <span class="p">[</span><span class="s2">"w1"</span><span class="p">]</span>
+<a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a>    <span class="n">removed</span> <span class="o">=</span> <span class="n">directory</span><span class="o">.</span><span class="n">prune_expired</span><span class="p">(</span><span class="n">now</span><span class="o">=</span><span class="mf">135.0</span><span class="p">)</span>
+<a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a>    <span class="k">assert</span> <span class="n">removed</span> <span class="o">==</span> <span class="mi">1</span>
+<a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a>    <span class="k">assert</span> <span class="n">directory</span><span class="o">.</span><span class="n">lookup_workers</span><span class="p">(</span><span class="s2">"hash_sys_a"</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="mf">155.0</span><span class="p">)</span> <span class="o">==</span> <span class="p">[]</span>
+</code></pre></div>
+</details>
+<h2 id="11-interview-corner" class="ti-num"><span class="ti-secnum">11.</span>Interview Corner<a class="headerlink" href="#11-interview-corner" title="Permanent link">&para;</a></h2>
+<ol>
+<li>
+<p><strong>Why do LLM inference clusters use eventually consistent soft state for prefix-cache routing instead of Raft/Paxos consensus?</strong> <em>(know deeply)</em></p>
+<ul>
+<li><strong>Strong answer:</strong> Prefix locations are pure performance hints: a stale read only causes a harmless cache miss, never incorrect output. Paying synchronous consensus latency on every KV block mutation would add milliseconds to the hot path and reduce cluster availability during leader elections.</li>
+<li><strong>Likely follow-up:</strong> <em>What state in an LLM platform DOES require strong consistency?</em> (Billing ledgers, API key revocation, and hard tenant quotas—kept outside the decode loop.)</li>
+</ul>
+</li>
+<li>
+<p><strong>Why is replicating an LLM inference worker much simpler than replicating a stateful database?</strong> <em>(working knowledge)</em></p>
+<ul>
+<li><strong>Strong answer:</strong> Model weights are immutable during serving, so replicas have zero write conflicts. Per-request KV caches are ephemeral and single-owner (recomputed on failover rather than synchronously replicated across nodes).</li>
+<li><strong>Likely follow-up:</strong> <em>What must you watch out for when updating model weights in-place?</em> (Invalidating or versioning prefix caches so <code>v1</code> KV blocks are never read by <code>v2</code> weights.)</li>
+</ul>
+</li>
+<li>
+<p><strong>How do TTLs and soft state make routers self-healing after a crash?</strong> <em>(working knowledge)</em></p>
+<ul>
+<li><strong>Strong answer:</strong> Because routers hold no durable ground truth, a restarted router starts empty, serves traffic immediately via least-loaded fallback, and naturally rebuilds its prefix directory from worker reports within one TTL window.</li>
+<li><strong>Likely follow-up:</strong> <em>What if a worker restarts with an empty VRAM cache?</em> (Include a boot <code>epoch</code> ID so routers drop stale entries from the old epoch immediately.)</li>
+</ul>
+</li>
+<li>
+<p><strong>Explain how to avoid mixing model versions during a rolling deployment with mid-stream failover.</strong> <em>(working knowledge)</em></p>
+<ul>
+<li><strong>Strong answer:</strong> Tag every worker and every in-flight request with <code>model_version</code> so failover only selects backup workers matching the request's starting <code>model_version</code>.</li>
+<li><strong>Likely follow-up:</strong> <em>How do you drain old-version workers cleanly?</em> (Stop routing new requests to old workers, wait for in-flight streams to finish up to a drain timeout, then terminate them.)</li>
+</ul>
+</li>
+<li>
+<p><strong>Where does the CAP theorem show up in an LLM serving stack?</strong> <em>(just recognise)</em></p>
+<ul>
+<li><strong>Strong answer:</strong> During a network partition, the serving data plane (routers + workers) chooses <strong>AP</strong> (keep serving with degraded cache hits), while the billing/control plane chooses <strong>CP</strong> where strict financial accuracy is required.</li>
+<li><strong>Likely follow-up:</strong> <em>How do you keep a CP billing outage from taking down AP inference?</em> (Short-lived local quota leases with async settlement.)</li>
+</ul>
+</li>
+</ol>
+<h2 id="12-recap" class="ti-num"><span class="ti-secnum">12.</span>Recap<a class="headerlink" href="#12-recap" title="Permanent link">&para;</a></h2>
+<p><strong>Key points</strong></p>
+<ul>
+<li>Classify state strictly: immutable weights, ephemeral single-owner KV caches, soft-state TTL routing hints, and out-of-band durable billing state.</li>
+<li>Soft-state eventual consistency beats heavy consensus by 10x+ on latency and keeps the cluster available during partitions.</li>
+<li>Always version prefix caches by <code>model_version</code> and clear them on weight updates.</li>
+</ul>
+<p><strong>Self-check</strong></p>
+<ul>
+<li>Why can <code>SoftStateCacheDirectory</code> never cause an LLM to emit a wrong answer?</li>
+<li>What happens if you update model weights in-place without clearing or versioning the prefix cache?</li>
+</ul>
+<p><strong>Further reading</strong></p>
+<ol>
+<li><a href="https://github.com/vllm-project/vllm/blob/main/vllm/v1/engine/async_llm.py">vLLM V1 <code>AsyncLLM</code> (<code>vllm/v1/engine/async_llm.py</code>)</a> — look at <code>pause_generation(clear_cache=True)</code> and <code>weight_version</code>.</li>
+<li><a href="https://jax-ml.github.io/scaling-book/inference/">All About Transformer Inference — How To Scale Your Model</a> — scaling independent replicas vs. sharded replicas.</li>
+<li><a href="https://www.baseten.co/inference-engineering/book/">Inference Engineering</a> (Philip Kiely, Baseten Books, 2026) — production cluster architecture.</li>
+</ol>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../post12/" class="md-footer__link md-footer__link--prev" aria-label="Previous: 12. Failures &amp; Stream Recovery">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                12. Failures & Stream Recovery
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <div class="ti-footpos">Post 13 of 20</div><a href="../post14/" class="md-footer__link md-footer__link--next" aria-label="Next: 14. GPU Architecture &amp; Roofline">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                14. GPU Architecture & Roofline
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.instant", "navigation.sections", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.tabs.link"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../javascripts/mathjax.js"></script>
+      
+        <script src="https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js"></script>
+      
+    
+  </body>
+</html>

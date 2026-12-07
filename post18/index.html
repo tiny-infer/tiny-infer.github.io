@@ -1,0 +1,2249 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="A 20-post hands-on course: build, explain, and debug a distributed LLM inference engine.">
+      
+      
+      
+        <link rel="canonical" href="https://tiny-infer.github.io/post18/">
+      
+      
+        <link rel="prev" href="../post17/">
+      
+      
+        <link rel="next" href="../post19/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>18. Parallelism & Disaggregation - tiny-infer</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Source+Serif+4:300,300i,400,400i,700,700i%7CRed+Hat+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Source Serif 4";--md-code-font:"Red Hat Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../stylesheets/tiny-infer.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  <!-- Keep this study guide out of search engines; it is shared by link only. -->
+  <meta name="robots" content="noindex, nofollow">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#post-18-tensor-and-pipeline-parallelism-prefilldecode-disaggregation" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="tiny-infer" class="md-header__button md-logo" aria-label="tiny-infer" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 19v-3h8v3zm-4.5-6L2.47 7h4.24l4.96 4.95c.58.59.58 1.55 0 2.12L6.74 19H2.5z"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            tiny-infer
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              18. Parallelism & Disaggregation
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <div class="ti-runhead" aria-hidden="true">Post 18 of 20  ·  Phase 4: GPUs &amp; Scale-Out</div><form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="tiny-infer" class="md-nav__button md-logo" aria-label="tiny-infer" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 19v-3h8v3zm-4.5-6L2.47 7h4.24l4.96 4.95c.58.59.58 1.55 0 2.12L6.74 19H2.5z"/></svg>
+
+    </a>
+    tiny-infer
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Home
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Setup (Windows, macOS, Linux)
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../labs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      How the Labs Work
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Phase 1: How One Request Works
+    
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    
+      Phase 1: How One Request Works
+    
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post01/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">1.</span>Request Lifecycle
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post02/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">2.</span>Inference by Hand
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post03/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">3.</span>Prefill, Decode & KV Cache
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Phase 2: Single-Node Engine
+    
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    
+      Phase 2: Single-Node Engine
+    
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post04/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">4.</span>HTTP, Async & Streaming
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post05/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">5.</span>Processes, Threads & GIL
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post06/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">6.</span>Queues & Continuous Batching
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post07/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">7.</span>Scheduling & Preemption
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post08/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">8.</span>PagedAttention & Prefix Cache
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post09/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">9.</span>Measuring & Prometheus
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Phase 3: Distributed Serving
+    
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    
+      Phase 3: Distributed Serving
+    
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post10/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">10.</span>Sockets, RPC & gRPC
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post11/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">11.</span>Multi-Worker & Cache Routing
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post12/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">12.</span>Failures & Stream Recovery
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post13/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">13.</span>Replication & Consistency
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Phase 4: GPUs & Scale-Out
+    
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    
+      Phase 4: GPUs & Scale-Out
+    
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post14/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">14.</span>GPU Architecture & Roofline
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post15/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">15.</span>CUDA from Zero
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post16/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">16.</span>Triton & FlashAttention
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post17/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">17.</span>Quantization & Speculative Decoding
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">18.</span>Parallelism & Disaggregation
+    
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">18.</span>Parallelism & Disaggregation
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-the-problem" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">1.</span>The Problem
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-intuition" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">2.</span>Intuition
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-how-it-really-works" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">3.</span>How It Really Works
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-math-where-it-matters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">4.</span>Math Where It Matters
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">5.</span>Code
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-trade-offs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">6.</span>Trade-offs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-how-real-systems-do-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">7.</span>How Real Systems Do It
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-break-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">8.</span>Break It
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-exercises" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">9.</span>Exercises
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="9.Exercises">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#easy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Easy
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#medium" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Medium
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#hard" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hard
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#challenge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Challenge
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-add-to-mini-infer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">10.</span>Add to mini-infer
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="10.Add to mini-infer">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#full-source-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Full source code
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11-interview-corner" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">11.</span>Interview Corner
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#12-recap" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">12.</span>Recap
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Phase 5: Production & Interviews
+    
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    
+      Phase 5: Production & Interviews
+    
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post19/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">19.</span>Docker, Kubernetes & Autoscaling
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post20/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">20.</span>Final System Design & Interview
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-the-problem" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">1.</span>The Problem
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-intuition" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">2.</span>Intuition
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-how-it-really-works" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">3.</span>How It Really Works
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-math-where-it-matters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">4.</span>Math Where It Matters
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">5.</span>Code
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-trade-offs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">6.</span>Trade-offs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-how-real-systems-do-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">7.</span>How Real Systems Do It
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-break-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">8.</span>Break It
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-exercises" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">9.</span>Exercises
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="9.Exercises">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#easy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Easy
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#medium" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Medium
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#hard" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hard
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#challenge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Challenge
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-add-to-mini-infer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">10.</span>Add to mini-infer
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="10.Add to mini-infer">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#full-source-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Full source code
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11-interview-corner" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">11.</span>Interview Corner
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#12-recap" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">12.</span>Recap
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="post-18-tensor-and-pipeline-parallelism-prefilldecode-disaggregation"><span class="ti-sr">Post 18: </span>Tensor and Pipeline Parallelism, Prefill/Decode Disaggregation<a class="headerlink" href="#post-18-tensor-and-pipeline-parallelism-prefilldecode-disaggregation" title="Permanent link">&para;</a></h1><p class="ti-meta"><span class="ti-pos">Post 18 of 20  ·  Phase 4: GPUs &amp; Scale-Out</span><span>Lab 18 · hands-on version coming</span><span>about 11 min read</span></p>
+<h2 id="1-the-problem" class="ti-num"><span class="ti-secnum">1.</span>The Problem<a class="headerlink" href="#1-the-problem" title="Permanent link">&para;</a></h2>
+<p>Two scaling walls hit every large LLM deployment:</p>
+<ol>
+<li><strong>The model does not fit on one GPU (or one GPU is too slow):</strong> A 70B BF16 model needs 140 GB just for weights—it cannot even load onto an 80 GB H100! You must shard the model across multiple GPUs using <strong>Tensor Parallelism (TP)</strong> or <strong>Pipeline Parallelism (PP)</strong>.</li>
+<li><strong>Prefill and decode want opposite hardware setups:</strong> Even with chunked prefill (Post 7), colocating prefill and decode on the same GPU couples their latency and parallelism. Prefill is compute-bound (loves small TP and high FLOPs); decode is memory-bandwidth-bound (loves larger TP for more aggregate HBM bandwidth and large batches). Putting them on the same GPU forces painful compromises (<a href="https://www.usenix.org/conference/osdi24/presentation/zhong-yinmin">DistServe, OSDI '24</a>).</li>
+</ol>
+<h2 id="2-intuition" class="ti-num"><span class="ti-secnum">2.</span>Intuition<a class="headerlink" href="#2-intuition" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Tensor Parallelism (TP):</strong> Cutting <em>every single layer</em> vertically across 4 GPUs (each GPU computes 1/4 of every matrix multiplication and shares partial sums via a fast <strong>AllReduce</strong> collective). Cuts <strong>latency</strong> for a single request, requires ultra-fast <strong>NVLink</strong> inside one node.</li>
+<li><strong>Pipeline Parallelism (PP):</strong> Cutting the model <em>horizontally by layers</em> (GPU 0 holds layers 0–19, GPU 1 holds layers 20–39, etc., passing activations forward like an assembly line). Needs very little inter-GPU bandwidth (works across nodes!), raises <strong>throughput</strong>, but does <strong>not</strong> reduce single-request latency and suffers from pipeline bubbles.</li>
+<li><strong>Prefill/Decode (P/D) Disaggregation:</strong> Splitting a restaurant into a <strong>Prep Kitchen (Prefill Pool)</strong> that reads long prompts and builds KV caches at peak FLOPs, and a <strong>Plating Line (Decode Pool)</strong> that receives finished KV caches over a fast conveyor belt (RDMA / InfiniBand) and streams tokens to 100 tables with zero prefill stalls!</li>
+</ul>
+<p><strong>Where this analogy stops being true:</strong></p>
+<ul>
+<li><strong>KV transfer is not free.</strong> Disaggregation only wins when your inter-node network (RDMA / NVLink) can ship the prompt's KV cache much faster than the decode stall it prevents.</li>
+</ul>
+<h2 id="3-how-it-really-works" class="ti-num"><span class="ti-secnum">3.</span>How It Really Works<a class="headerlink" href="#3-how-it-really-works" title="Permanent link">&para;</a></h2>
+<pre class="mermaid"><code>flowchart LR
+    R["Router"] --&gt; P["Prefill Pool (Compute-Optimized GPUs, e.g., TP=2)"]
+    P --&gt;|"1. Compute KV Cache + Token 1"| KV["Fast KV Transfer (RDMA / NVLink)"]
+    KV --&gt; D["Decode Pool (Bandwidth-Optimized GPUs, e.g., TP=4/8)"]
+    D --&gt;|"2. Stall-Free Continuous Batched Decode"| R</code></pre>
+<p>Look closely at <strong>Megatron-style Tensor Parallelism</strong> inside one MLP block (<code>ReLU(x @ W_up) @ W_down</code>):</p>
+<ol>
+<li>Shard <span class="arithmatex">\(W_{\text{up}}\)</span> <strong>column-wise</strong> across <span class="arithmatex">\(P\)</span> GPUs: each GPU <span class="arithmatex">\(r\)</span> gets <span class="arithmatex">\(W_{\text{up}}^{(r)}\)</span> and computes its local hidden slice <span class="arithmatex">\(H^{(r)} = \text{ReLU}(x W_{\text{up}}^{(r)})\)</span> with <strong>zero communication</strong>!</li>
+<li>Shard <span class="arithmatex">\(W_{\text{down}}\)</span> <strong>row-wise</strong> across <span class="arithmatex">\(P\)</span> GPUs: each GPU <span class="arithmatex">\(r\)</span> multiplies <span class="arithmatex">\(H^{(r)} W_{\text{down}}^{(r)}\)</span> to get a partial output vector of full width <span class="arithmatex">\(d_{\text{model}}\)</span>.</li>
+<li>Run <strong>one single <code>AllReduce(SUM)</code></strong> across all <span class="arithmatex">\(P\)</span> GPUs to sum the partial outputs into the exact full result!</li>
+<li>The exact same trick shards attention heads across <span class="arithmatex">\(P\)</span> GPUs (<code>W_Q, W_K, W_V</code> column-wise, <code>W_O</code> row-wise + 1 <code>AllReduce</code>). Result: only <strong>2 <code>AllReduce</code> calls per Transformer layer</strong>!</li>
+</ol>
+<h2 id="4-math-where-it-matters" class="ti-num"><span class="ti-secnum">4.</span>Math Where It Matters<a class="headerlink" href="#4-math-where-it-matters" title="Permanent link">&para;</a></h2>
+<p><strong>1. Ring <code>AllReduce</code> communication volume per GPU:</strong></p>
+<p>To <code>AllReduce</code> a tensor of <span class="arithmatex">\(B_{\text{bytes}}\)</span> across <span class="arithmatex">\(P\)</span> GPUs on a ring:</p>
+<div class="arithmatex">\[\text{Bytes sent per GPU} = 2 \cdot \frac{P - 1}{P} \cdot B_{\text{bytes}}\]</div>
+<p><strong>2. Disaggregated KV transfer time:</strong></p>
+<div class="arithmatex">\[\text{KV transfer time} = \frac{N_{\text{in}} \cdot \text{KV bytes/token}}{\text{Link bandwidth (bytes/s)}}\]</div>
+<p><strong>Worked example (Llama-3 8B, <span class="arithmatex">\(N_{\text{in}} = 2{,}048\)</span>, 131,072 bytes/token in BF16):</strong></p>
+<ul>
+<li>Total KV payload <span class="arithmatex">\(= 2{,}048 \times 131{,}072 = 268.4\text{ MB}\)</span>.</li>
+<li>Over <strong>400 Gbps InfiniBand RDMA</strong> (<span class="arithmatex">\(50\text{ GB/s}\)</span>): <span class="arithmatex">\(0.2684 / 50 = \mathbf{5.37\text{ ms}}\)</span>—tiny compared to eliminating 45 ms+ prefill stalls on active decode users!</li>
+<li>Over <strong>10 Gbps Ethernet</strong> (<span class="arithmatex">\(1.25\text{ GB/s}\)</span>): <span class="arithmatex">\(0.2684 / 1.25 = \mathbf{214.7\text{ ms}}\)</span>—way too slow!</li>
+</ul>
+<h2 id="5-code" class="ti-num"><span class="ti-secnum">5.</span>Code<a class="headerlink" href="#5-code" title="Permanent link">&para;</a></h2>
+<p>We implemented both <code>simulate_tensor_parallel_mlp</code> and <code>simulate_prefill_decode_disaggregation</code> in <code>mini_infer/parallel/disagg_sim.py</code> (tested on CPU):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">simulate_tensor_parallel_mlp</span><span class="p">(</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>    <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">w_up</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">w_down</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">tp_size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">2</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>    <span class="n">w_up_shards</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">w_up</span><span class="p">,</span> <span class="n">tp_size</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>    <span class="n">w_down_shards</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">w_down</span><span class="p">,</span> <span class="n">tp_size</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>    <span class="n">partials</span> <span class="o">=</span> <span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">x</span> <span class="o">@</span> <span class="n">w_up_shards</span><span class="p">[</span><span class="n">r</span><span class="p">])</span> <span class="o">@</span> <span class="n">w_down_shards</span><span class="p">[</span><span class="n">r</span><span class="p">]</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">tp_size</span><span class="p">)]</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>    <span class="n">reduced</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">partials</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>    <span class="n">allreduce_bytes</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="p">(</span><span class="n">tp_size</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="o">/</span> <span class="n">tp_size</span> <span class="o">*</span> <span class="n">reduced</span><span class="o">.</span><span class="n">nbytes</span><span class="p">)</span>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>    <span class="k">return</span> <span class="n">reduced</span><span class="p">,</span> <span class="n">allreduce_bytes</span>
+</code></pre></div>
+<p><strong>Observed unit test output (tested in Python 3.11 with NumPy 2.1.3):</strong></p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>PASSED: tests/test_post14_to_18_phase4.py::test_tensor_parallel_mlp_matches_single_gpu_and_disagg_sim
+</code></pre></div>
+<p><strong>Optional real 2-GPU exercise on Kaggle (<code>notebooks/18_kaggle_2gpu_allreduce.ipynb</code>, not tested on GPU here):</strong> Because Kaggle's free tier currently offers <strong>GPU T4 x2</strong> (two 16 GB T4 GPUs), upload <code>notebooks/18_kaggle_2gpu_allreduce.ipynb</code>, enable <strong>Settings -&gt; Accelerator -&gt; GPU T4 x2</strong>, and run real <code>torch.distributed</code> NCCL <code>all_reduce</code> across both GPUs!</p>
+<h2 id="6-trade-offs" class="ti-num"><span class="ti-secnum">6.</span>Trade-offs<a class="headerlink" href="#6-trade-offs" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Strategy</th>
+<th style="text-align: left;">What you gain</th>
+<th style="text-align: left;">What you pay</th>
+<th style="text-align: left;">When not to use it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Tensor Parallelism (TP)</td>
+<td style="text-align: left;">Lower single-request latency; aggregates HBM bandwidth across GPUs</td>
+<td style="text-align: left;">2 <code>AllReduce</code> syncs per layer; requires NVLink (slow over Ethernet!)</td>
+<td style="text-align: left;">Across separate network nodes without NVLink/InfiniBand</td>
+</tr>
+<tr>
+<td style="text-align: left;">Pipeline Parallelism (PP)</td>
+<td style="text-align: left;">Tiny point-to-point activation transfer; scales across nodes</td>
+<td style="text-align: left;">Pipeline bubbles; does NOT reduce single-request decode latency</td>
+<td style="text-align: left;">Low-concurrency latency-critical serving</td>
+</tr>
+<tr>
+<td style="text-align: left;">P/D Disaggregation</td>
+<td style="text-align: left;">Zero prefill-decode interference; independent scaling &amp; TP configs for P vs. D</td>
+<td style="text-align: left;">KV-cache network transfer; complex two-pool orchestration</td>
+<td style="text-align: left;">Small 1–2 GPU clusters or slow Ethernet links</td>
+</tr>
+</tbody>
+</table>
+<h2 id="7-how-real-systems-do-it" class="ti-num"><span class="ti-secnum">7.</span>How Real Systems Do It<a class="headerlink" href="#7-how-real-systems-do-it" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>DistServe (OSDI '24):</strong> <a href="https://www.usenix.org/conference/osdi24/presentation/zhong-yinmin">Zhong et al., 2024</a> showed disaggregating prefill and decode achieves up to 7.4x more requests or 12.6x tighter SLOs by co-optimizing separate TP/PP plans for each pool.</li>
+<li><strong>vLLM &amp; SGLang / NVIDIA Dynamo:</strong> Support TP (up to 8x inside a node via NVLink), PP across nodes, and disaggregated P/D serving via fast KV transfer connectors (like NIXL / Mooncake—notice <code>notify_kv_transfer_request_rejected</code> in <a href="https://github.com/vllm-project/vllm/blob/main/vllm/v1/engine/async_llm.py"><code>vllm/v1/engine/async_llm.py</code></a>!).</li>
+</ul>
+<h2 id="8-break-it" class="ti-num"><span class="ti-secnum">8.</span>Break It<a class="headerlink" href="#8-break-it" title="Permanent link">&para;</a></h2>
+<p><strong>Bug:</strong> In <code>simulate_tensor_parallel_mlp</code>, split <code>w_up</code> along <code>axis=0</code> (row-wise) and <code>w_down</code> along <code>axis=1</code> (column-wise) without reducing before the non-linear <code>ReLU</code>! Because <span class="arithmatex">\(\text{ReLU}(a + b) \ne \text{ReLU}(a) + \text{ReLU}(b)\)</span>, putting the <code>AllReduce</code> <em>after</em> a row-parallel first layer gives <strong>completely wrong numbers</strong>!</p>
+<p><strong>Fix:</strong> Always pair <strong>column-parallel first (<code>w_up</code>) -&gt; local non-linearity -&gt; row-parallel second (<code>w_down</code>) -&gt; single <code>AllReduce</code></strong>.</p>
+<h2 id="9-exercises" class="ti-num"><span class="ti-secnum">9.</span>Exercises<a class="headerlink" href="#9-exercises" title="Permanent link">&para;</a></h2>
+<h3 id="easy">Easy<a class="headerlink" href="#easy" title="Permanent link">&para;</a></h3>
+<p><strong>1. <em>(Conceptual)</em> Why do we put Tensor Parallelism <em>inside</em> a single 8-GPU NVLink node, and Pipeline Parallelism <em>across</em> nodes?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Compare the frequency and latency sensitivity of <code>AllReduce</code> (every layer!) vs. passing activations once every 20 layers.</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p>TP executes 2 blocking <code>AllReduce</code> collectives on <em>every single Transformer layer</em> (64–160 syncs per token!), requiring microsecond NVLink interconnects. PP sends one activation tensor only at stage boundaries (e.g., 4 times per token), tolerating slower inter-node networking.</p>
+</details>
+<p><strong>2. <em>(Calculation)</em> A 70B model has 80 layers. With <code>TP = 4</code>, how many <code>AllReduce</code> calls happen per decode token?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>2 per layer (1 for attention, 1 for MLP).</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p><span class="arithmatex">\(80 \times 2 = \mathbf{160\text{ AllReduce calls per token}}\)</span>!</p>
+</details>
+<p><strong>3. <em>(Prediction)</em> If you double a model's replicas using Data Parallelism (2 independent copies of an 8B model on 2 GPUs) vs. Tensor Parallelism (<code>TP = 2</code> on 2 GPUs), which one gives higher peak throughput, and which one gives lower single-user decode ITL?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Data parallelism has zero communication overhead; TP doubles HBM bandwidth for a single user.</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p><strong>Data Parallelism</strong> gives higher peak cluster throughput (zero <code>AllReduce</code> overhead). <strong>Tensor Parallelism (<code>TP = 2</code>)</strong> gives lower single-user decode ITL (both GPUs stream half the weights in parallel!).</p>
+</details>
+<h3 id="medium">Medium<a class="headerlink" href="#medium" title="Permanent link">&para;</a></h3>
+<p><strong>4. <em>(Calculation)</em> A Llama-3 8B model has <span class="arithmatex">\(n_{\text{kv}} = 8\)</span> KV heads. What happens if you try to run <code>TP = 16</code> across 16 GPUs?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Can you split 8 KV heads evenly across 16 GPUs?</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p>Since <span class="arithmatex">\(8 &lt; 16\)</span>, you cannot shard KV heads 16 ways! Each KV head must be <strong>replicated</strong> across pairs of GPUs (doubling total KV memory footprint across the 16 GPUs), which is why TP rarely exceeds <span class="arithmatex">\(n_{\text{kv}}\)</span> unless you also shard KV along the batch dimension.</p>
+</details>
+<p><strong>5. <em>(Debugging)</em> In <code>notebooks/18_kaggle_2gpu_allreduce.ipynb</code>, you run <code>dist.init_process_group("nccl", ...)</code> on Kaggle T4 x2, and rank 1 hangs forever because you forgot <code>torch.cuda.set_device(rank)</code>. Why?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Without <code>set_device(rank)</code>, which GPU do <em>both</em> rank 0 and rank 1 default to?</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p>Both ranks default to <code>cuda:0</code>! NCCL forbids two ranks in the same communicator from sharing the same GPU device, causing an immediate deadlock or invalid-device crash. Always call <code>torch.cuda.set_device(rank)</code> first.</p>
+</details>
+<p><strong>6. <em>(Calculation)</em> Using <code>simulate_prefill_decode_disaggregation</code> with <code>prompt_tokens = 4096</code> and <code>kv_bytes_per_token = 131_072</code> (536.9 MB KV cache), what minimum link speed (in GB/s) is needed to keep KV transfer under <code>15 ms</code>?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p><span class="arithmatex">\(\text{BW} = \text{Bytes} / 0.015\text{ s}\)</span>.</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p><span class="arithmatex">\(0.5369\text{ GB} / 0.015\text{ s} \approx \mathbf{35.8\text{ GB/s}}\)</span> (~286 Gbps)—requiring 400 Gbps InfiniBand/RoCE or NVLink.</p>
+</details>
+<h3 id="hard">Hard<a class="headerlink" href="#hard" title="Permanent link">&para;</a></h3>
+<p><strong>7. <em>(Design)</em> In a disaggregated cluster, you have 12 identical GPUs serving a summarization workload (long 4,000-token prompts, short 100-token outputs) vs. a reasoning/story workload (short 100-token prompts, long 2,000-token outputs). How should you split the 12 GPUs between the Prefill pool and the Decode pool for each workload?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Match the P:D GPU ratio to the prefill-to-decode time ratio!</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<ul>
+<li><strong>Summarization (prefill-heavy):</strong> Allocate more GPUs to Prefill—say <strong>8 Prefill GPUs : 4 Decode GPUs</strong> (or 9:3).</li>
+<li><strong>Reasoning/story (decode-heavy):</strong> Allocate most GPUs to Decode—say <strong>2 Prefill GPUs : 10 Decode GPUs</strong> (or 1:11). Independent P:D pool sizing is one of DistServe's biggest cost wins.</li>
+</ul>
+</details>
+<p><strong>8. <em>(Design)</em> In <code>notebooks/18_kaggle_2gpu_allreduce.ipynb</code> (Optional Kaggle T4 x2 exercise), extend <code>tp_2gpu.py</code> to actually run <code>simulate_tensor_parallel_mlp</code> on 2 real T4 GPUs using <code>dist.all_reduce</code> and assert that GPU 0's output matches a single-GPU reference tensor!</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Broadcast <code>x</code>, scatter <code>w_up_shards[rank]</code> and <code>w_down_shards[rank]</code>, compute local partial, call <code>dist.all_reduce(partial, op=dist.ReduceOp.SUM)</code>.</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p>Each rank creates the same deterministic <code>x, w_up, w_down</code> via <code>torch.manual_seed(0)</code>, slices <code>w_up_local = w_up.chunk(2, dim=1)[rank]</code> and <code>w_down_local = w_down.chunk(2, dim=0)[rank]</code>, computes <code>out = torch.relu(x @ w_up_local) @ w_down_local</code>, calls <code>dist.all_reduce(out)</code>, and verifies <code>torch.allclose(out, torch.relu(x @ w_up) @ w_down, atol=1e-4)</code>.</p>
+</details>
+<h3 id="challenge">Challenge<a class="headerlink" href="#challenge" title="Permanent link">&para;</a></h3>
+<p><strong>9. <em>(System Design)</em> In disaggregated P/D serving, suppose Prefill Worker P0 finishes prefilling Request R and holds R's KV blocks pinned in VRAM waiting for Decode Worker D0 to pull them—but D0 crashes before pulling them! If you don't handle this, P0 leaks pinned KV blocks until it OOMs. How does production P/D serving prevent KV transfer leaks?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Look back at the real method name we saw in <code>vllm/v1/engine/async_llm.py</code> in Post 1: <code>notify_kv_transfer_request_rejected</code>!</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p>Combine two safeguards: (1) <strong>Explicit abort notification</strong> — when D0 rejects or fails to admit the transfer, the orchestrator sends a rejection hook (like vLLM's <code>notify_kv_transfer_request_rejected</code>) to P0 to unpin and free the KV blocks immediately; (2) <strong>Transfer lease TTL</strong> — P0 automatically unpins and frees any outbound KV blocks that have not been pulled within a short timeout (e.g., 5 seconds).</p>
+</details>
+<h2 id="10-add-to-mini-infer" class="ti-num"><span class="ti-secnum">10.</span>Add to <code>mini-infer</code><a class="headerlink" href="#10-add-to-mini-infer" title="Permanent link">&para;</a></h2>
+<p><strong>Files created:</strong></p>
+<ol>
+<li><code>mini_infer/parallel/disagg_sim.py</code> — implements <code>simulate_tensor_parallel_mlp</code> and <code>simulate_prefill_decode_disaggregation</code>.</li>
+<li><code>notebooks/18_kaggle_2gpu_allreduce.ipynb</code> — optional real 2-GPU NCCL <code>all_reduce</code> exercise for Kaggle T4 x2 (<strong>not tested on GPU</strong>).</li>
+<li><code>tests/test_post14_to_18_phase4.py</code> — <code>test_tensor_parallel_mlp_matches_single_gpu_and_disagg_sim</code> (tested in Python 3.11).</li>
+</ol>
+<h3 id="full-source-code">Full source code<a class="headerlink" href="#full-source-code" title="Permanent link">&para;</a></h3>
+<p>The complete files for this post, pulled from the <code>mini-infer</code> repository each time the site is built, so they always match the tested code. Click a file name to expand it.</p>
+<details class="example">
+<summary><code>mini_infer/parallel/disagg_sim.py</code></summary>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="sd">"""Tensor parallelism, pipeline parallelism, and prefill/decode disaggregation simulator (Post 18)."""</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="k">def</span><span class="w"> </span><span class="nf">simulate_tensor_parallel_mlp</span><span class="p">(</span>
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>    <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>    <span class="n">w_up</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a>    <span class="n">w_down</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a>    <span class="n">tp_size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">2</span><span class="p">,</span>
+<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
+<a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="w">    </span><span class="sd">"""Megatron-style column-parallel + row-parallel MLP with 1 AllReduce.</span>
+<a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a>
+<a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a><span class="sd">    Splits w_up along columns and w_down along rows across `tp_size` simulated GPUs,</span>
+<a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a><span class="sd">    computes partial sums independently on each rank, and sums them via AllReduce.</span>
+<a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a><span class="sd">    Returns (output_tensor, allreduce_bytes_per_rank).</span>
+<a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a><span class="sd">    """</span>
+<a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a>    <span class="k">if</span> <span class="n">w_up</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">%</span> <span class="n">tp_size</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+<a id="__codelineno-2-20" name="__codelineno-2-20" href="#__codelineno-2-20"></a>        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Hidden dimension must be divisible by tp_size"</span><span class="p">)</span>
+<a id="__codelineno-2-21" name="__codelineno-2-21" href="#__codelineno-2-21"></a>    <span class="n">w_up_shards</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">w_up</span><span class="p">,</span> <span class="n">tp_size</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+<a id="__codelineno-2-22" name="__codelineno-2-22" href="#__codelineno-2-22"></a>    <span class="n">w_down_shards</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">w_down</span><span class="p">,</span> <span class="n">tp_size</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+<a id="__codelineno-2-23" name="__codelineno-2-23" href="#__codelineno-2-23"></a>
+<a id="__codelineno-2-24" name="__codelineno-2-24" href="#__codelineno-2-24"></a>    <span class="n">partials</span> <span class="o">=</span> <span class="p">[]</span>
+<a id="__codelineno-2-25" name="__codelineno-2-25" href="#__codelineno-2-25"></a>    <span class="k">for</span> <span class="n">rank</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">tp_size</span><span class="p">):</span>
+<a id="__codelineno-2-26" name="__codelineno-2-26" href="#__codelineno-2-26"></a>        <span class="n">h_local</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">x</span> <span class="o">@</span> <span class="n">w_up_shards</span><span class="p">[</span><span class="n">rank</span><span class="p">])</span>
+<a id="__codelineno-2-27" name="__codelineno-2-27" href="#__codelineno-2-27"></a>        <span class="n">partials</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">h_local</span> <span class="o">@</span> <span class="n">w_down_shards</span><span class="p">[</span><span class="n">rank</span><span class="p">])</span>
+<a id="__codelineno-2-28" name="__codelineno-2-28" href="#__codelineno-2-28"></a>
+<a id="__codelineno-2-29" name="__codelineno-2-29" href="#__codelineno-2-29"></a>    <span class="c1"># Simulated AllReduce (sum across all TP ranks)</span>
+<a id="__codelineno-2-30" name="__codelineno-2-30" href="#__codelineno-2-30"></a>    <span class="n">reduced</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">partials</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+<a id="__codelineno-2-31" name="__codelineno-2-31" href="#__codelineno-2-31"></a>    <span class="c1"># Ring AllReduce transfers 2 * (tp_size - 1) / tp_size * tensor_bytes per rank</span>
+<a id="__codelineno-2-32" name="__codelineno-2-32" href="#__codelineno-2-32"></a>    <span class="n">allreduce_bytes</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="p">(</span><span class="n">tp_size</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="o">/</span> <span class="n">tp_size</span> <span class="o">*</span> <span class="n">reduced</span><span class="o">.</span><span class="n">nbytes</span><span class="p">)</span>
+<a id="__codelineno-2-33" name="__codelineno-2-33" href="#__codelineno-2-33"></a>    <span class="k">return</span> <span class="n">reduced</span><span class="p">,</span> <span class="n">allreduce_bytes</span>
+<a id="__codelineno-2-34" name="__codelineno-2-34" href="#__codelineno-2-34"></a>
+<a id="__codelineno-2-35" name="__codelineno-2-35" href="#__codelineno-2-35"></a>
+<a id="__codelineno-2-36" name="__codelineno-2-36" href="#__codelineno-2-36"></a><span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<a id="__codelineno-2-37" name="__codelineno-2-37" href="#__codelineno-2-37"></a><span class="k">class</span><span class="w"> </span><span class="nc">DisaggSimResult</span><span class="p">:</span>
+<a id="__codelineno-2-38" name="__codelineno-2-38" href="#__codelineno-2-38"></a>    <span class="n">colocated_ttft_ms</span><span class="p">:</span> <span class="nb">float</span>
+<a id="__codelineno-2-39" name="__codelineno-2-39" href="#__codelineno-2-39"></a>    <span class="n">colocated_itl_ms</span><span class="p">:</span> <span class="nb">float</span>
+<a id="__codelineno-2-40" name="__codelineno-2-40" href="#__codelineno-2-40"></a>    <span class="n">disagg_ttft_ms</span><span class="p">:</span> <span class="nb">float</span>
+<a id="__codelineno-2-41" name="__codelineno-2-41" href="#__codelineno-2-41"></a>    <span class="n">disagg_itl_ms</span><span class="p">:</span> <span class="nb">float</span>
+<a id="__codelineno-2-42" name="__codelineno-2-42" href="#__codelineno-2-42"></a>    <span class="n">kv_transfer_ms</span><span class="p">:</span> <span class="nb">float</span>
+<a id="__codelineno-2-43" name="__codelineno-2-43" href="#__codelineno-2-43"></a>
+<a id="__codelineno-2-44" name="__codelineno-2-44" href="#__codelineno-2-44"></a>
+<a id="__codelineno-2-45" name="__codelineno-2-45" href="#__codelineno-2-45"></a><span class="k">def</span><span class="w"> </span><span class="nf">simulate_prefill_decode_disaggregation</span><span class="p">(</span>
+<a id="__codelineno-2-46" name="__codelineno-2-46" href="#__codelineno-2-46"></a>    <span class="n">prompt_tokens</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+<a id="__codelineno-2-47" name="__codelineno-2-47" href="#__codelineno-2-47"></a>    <span class="n">kv_bytes_per_token</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+<a id="__codelineno-2-48" name="__codelineno-2-48" href="#__codelineno-2-48"></a>    <span class="n">link_gb_s</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">50.0</span><span class="p">,</span>
+<a id="__codelineno-2-49" name="__codelineno-2-49" href="#__codelineno-2-49"></a>    <span class="n">prefill_tok_s</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">8000.0</span><span class="p">,</span>
+<a id="__codelineno-2-50" name="__codelineno-2-50" href="#__codelineno-2-50"></a>    <span class="n">clean_decode_itl_ms</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">20.0</span><span class="p">,</span>
+<a id="__codelineno-2-51" name="__codelineno-2-51" href="#__codelineno-2-51"></a>    <span class="n">colocated_interference_ms</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">45.0</span><span class="p">,</span>
+<a id="__codelineno-2-52" name="__codelineno-2-52" href="#__codelineno-2-52"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">DisaggSimResult</span><span class="p">:</span>
+<a id="__codelineno-2-53" name="__codelineno-2-53" href="#__codelineno-2-53"></a><span class="w">    </span><span class="sd">"""Compare colocated prefill+decode vs. disaggregated P/D pools."""</span>
+<a id="__codelineno-2-54" name="__codelineno-2-54" href="#__codelineno-2-54"></a>    <span class="n">prefill_ms</span> <span class="o">=</span> <span class="p">(</span><span class="n">prompt_tokens</span> <span class="o">/</span> <span class="n">prefill_tok_s</span><span class="p">)</span> <span class="o">*</span> <span class="mf">1000.0</span>
+<a id="__codelineno-2-55" name="__codelineno-2-55" href="#__codelineno-2-55"></a>    <span class="n">kv_bytes</span> <span class="o">=</span> <span class="n">prompt_tokens</span> <span class="o">*</span> <span class="n">kv_bytes_per_token</span>
+<a id="__codelineno-2-56" name="__codelineno-2-56" href="#__codelineno-2-56"></a>    <span class="n">kv_transfer_ms</span> <span class="o">=</span> <span class="p">(</span><span class="n">kv_bytes</span> <span class="o">/</span> <span class="p">(</span><span class="n">link_gb_s</span> <span class="o">*</span> <span class="mf">1e9</span><span class="p">))</span> <span class="o">*</span> <span class="mf">1000.0</span>
+<a id="__codelineno-2-57" name="__codelineno-2-57" href="#__codelineno-2-57"></a>
+<a id="__codelineno-2-58" name="__codelineno-2-58" href="#__codelineno-2-58"></a>    <span class="c1"># Colocated: ongoing decodes suffer interference from concurrent prefills</span>
+<a id="__codelineno-2-59" name="__codelineno-2-59" href="#__codelineno-2-59"></a>    <span class="n">coloc_ttft</span> <span class="o">=</span> <span class="n">prefill_ms</span>
+<a id="__codelineno-2-60" name="__codelineno-2-60" href="#__codelineno-2-60"></a>    <span class="n">coloc_itl</span> <span class="o">=</span> <span class="n">clean_decode_itl_ms</span> <span class="o">+</span> <span class="n">colocated_interference_ms</span>
+<a id="__codelineno-2-61" name="__codelineno-2-61" href="#__codelineno-2-61"></a>
+<a id="__codelineno-2-62" name="__codelineno-2-62" href="#__codelineno-2-62"></a>    <span class="c1"># Disaggregated: TTFT pays a small KV transfer, but decode ITL is completely stall-free!</span>
+<a id="__codelineno-2-63" name="__codelineno-2-63" href="#__codelineno-2-63"></a>    <span class="n">disagg_ttft</span> <span class="o">=</span> <span class="n">prefill_ms</span> <span class="o">+</span> <span class="n">kv_transfer_ms</span>
+<a id="__codelineno-2-64" name="__codelineno-2-64" href="#__codelineno-2-64"></a>    <span class="n">disagg_itl</span> <span class="o">=</span> <span class="n">clean_decode_itl_ms</span>
+<a id="__codelineno-2-65" name="__codelineno-2-65" href="#__codelineno-2-65"></a>
+<a id="__codelineno-2-66" name="__codelineno-2-66" href="#__codelineno-2-66"></a>    <span class="k">return</span> <span class="n">DisaggSimResult</span><span class="p">(</span>
+<a id="__codelineno-2-67" name="__codelineno-2-67" href="#__codelineno-2-67"></a>        <span class="n">colocated_ttft_ms</span><span class="o">=</span><span class="n">coloc_ttft</span><span class="p">,</span>
+<a id="__codelineno-2-68" name="__codelineno-2-68" href="#__codelineno-2-68"></a>        <span class="n">colocated_itl_ms</span><span class="o">=</span><span class="n">coloc_itl</span><span class="p">,</span>
+<a id="__codelineno-2-69" name="__codelineno-2-69" href="#__codelineno-2-69"></a>        <span class="n">disagg_ttft_ms</span><span class="o">=</span><span class="n">disagg_ttft</span><span class="p">,</span>
+<a id="__codelineno-2-70" name="__codelineno-2-70" href="#__codelineno-2-70"></a>        <span class="n">disagg_itl_ms</span><span class="o">=</span><span class="n">disagg_itl</span><span class="p">,</span>
+<a id="__codelineno-2-71" name="__codelineno-2-71" href="#__codelineno-2-71"></a>        <span class="n">kv_transfer_ms</span><span class="o">=</span><span class="n">kv_transfer_ms</span><span class="p">,</span>
+<a id="__codelineno-2-72" name="__codelineno-2-72" href="#__codelineno-2-72"></a>    <span class="p">)</span>
+</code></pre></div>
+</details>
+<details class="example">
+<summary><code>tests/test_post14_to_18_phase4.py</code></summary>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="sd">"""Tests for Post 14 (Roofline), Post 17 (Quantization &amp; SpecDecode), and Post 18 (TP &amp; Disagg)."""</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="kn">import</span><span class="w"> </span><span class="nn">pytest</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="kn">from</span><span class="w"> </span><span class="nn">mini_infer.core.quant_spec</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>    <span class="n">dequantize_per_channel_int8</span><span class="p">,</span>
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>    <span class="n">quantize_per_channel_int8</span><span class="p">,</span>
+<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a>    <span class="n">speculative_verify_step</span><span class="p">,</span>
+<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="p">)</span>
+<a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="kn">from</span><span class="w"> </span><span class="nn">mini_infer.core.roofline</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+<a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a>    <span class="n">NVIDIA_H100_SXM</span><span class="p">,</span>
+<a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a>    <span class="n">NVIDIA_T4</span><span class="p">,</span>
+<a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a>    <span class="n">matmul_arithmetic_intensity</span><span class="p">,</span>
+<a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a>    <span class="n">roofline_time_ms</span><span class="p">,</span>
+<a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a><span class="p">)</span>
+<a id="__codelineno-3-17" name="__codelineno-3-17" href="#__codelineno-3-17"></a><span class="kn">from</span><span class="w"> </span><span class="nn">mini_infer.parallel.disagg_sim</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+<a id="__codelineno-3-18" name="__codelineno-3-18" href="#__codelineno-3-18"></a>    <span class="n">simulate_prefill_decode_disaggregation</span><span class="p">,</span>
+<a id="__codelineno-3-19" name="__codelineno-3-19" href="#__codelineno-3-19"></a>    <span class="n">simulate_tensor_parallel_mlp</span><span class="p">,</span>
+<a id="__codelineno-3-20" name="__codelineno-3-20" href="#__codelineno-3-20"></a><span class="p">)</span>
+<a id="__codelineno-3-21" name="__codelineno-3-21" href="#__codelineno-3-21"></a>
+<a id="__codelineno-3-22" name="__codelineno-3-22" href="#__codelineno-3-22"></a>
+<a id="__codelineno-3-23" name="__codelineno-3-23" href="#__codelineno-3-23"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_roofline_prefill_vs_decode_regime</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<a id="__codelineno-3-24" name="__codelineno-3-24" href="#__codelineno-3-24"></a>    <span class="c1"># Single-token decode matmul [1, 4096] x [4096, 4096] in FP16 -&gt; AI ~ 1 FLOP/byte (memory-bound!)</span>
+<a id="__codelineno-3-25" name="__codelineno-3-25" href="#__codelineno-3-25"></a>    <span class="n">ai_decode</span> <span class="o">=</span> <span class="n">matmul_arithmetic_intensity</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">4096</span><span class="p">,</span> <span class="mi">4096</span><span class="p">,</span> <span class="n">dtype_bytes</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+<a id="__codelineno-3-26" name="__codelineno-3-26" href="#__codelineno-3-26"></a>    <span class="k">assert</span> <span class="n">ai_decode</span> <span class="o">&lt;</span> <span class="mf">2.0</span>
+<a id="__codelineno-3-27" name="__codelineno-3-27" href="#__codelineno-3-27"></a>    <span class="n">_</span><span class="p">,</span> <span class="n">regime_dec</span> <span class="o">=</span> <span class="n">roofline_time_ms</span><span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="mi">1</span> <span class="o">*</span> <span class="mi">4096</span> <span class="o">*</span> <span class="mi">4096</span><span class="p">,</span> <span class="mi">2</span> <span class="o">*</span> <span class="p">(</span><span class="mi">4096</span> <span class="o">+</span> <span class="mi">4096</span> <span class="o">*</span> <span class="mi">4096</span> <span class="o">+</span> <span class="mi">4096</span><span class="p">),</span> <span class="n">NVIDIA_T4</span><span class="p">)</span>
+<a id="__codelineno-3-28" name="__codelineno-3-28" href="#__codelineno-3-28"></a>    <span class="k">assert</span> <span class="n">regime_dec</span> <span class="o">==</span> <span class="s2">"memory-bound"</span>
+<a id="__codelineno-3-29" name="__codelineno-3-29" href="#__codelineno-3-29"></a>
+<a id="__codelineno-3-30" name="__codelineno-3-30" href="#__codelineno-3-30"></a>    <span class="c1"># Large prefill matmul [512, 4096] x [4096, 4096] -&gt; AI &gt; T4 ridge (~203 FLOPs/byte) -&gt; compute-bound!</span>
+<a id="__codelineno-3-31" name="__codelineno-3-31" href="#__codelineno-3-31"></a>    <span class="n">ai_prefill</span> <span class="o">=</span> <span class="n">matmul_arithmetic_intensity</span><span class="p">(</span><span class="mi">512</span><span class="p">,</span> <span class="mi">4096</span><span class="p">,</span> <span class="mi">4096</span><span class="p">,</span> <span class="n">dtype_bytes</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+<a id="__codelineno-3-32" name="__codelineno-3-32" href="#__codelineno-3-32"></a>    <span class="k">assert</span> <span class="n">ai_prefill</span> <span class="o">&gt;</span> <span class="n">NVIDIA_T4</span><span class="o">.</span><span class="n">ridge_point_flops_per_byte</span>
+<a id="__codelineno-3-33" name="__codelineno-3-33" href="#__codelineno-3-33"></a>    <span class="n">_</span><span class="p">,</span> <span class="n">regime_pre</span> <span class="o">=</span> <span class="n">roofline_time_ms</span><span class="p">(</span>
+<a id="__codelineno-3-34" name="__codelineno-3-34" href="#__codelineno-3-34"></a>        <span class="mi">2</span> <span class="o">*</span> <span class="mi">512</span> <span class="o">*</span> <span class="mi">4096</span> <span class="o">*</span> <span class="mi">4096</span><span class="p">,</span> <span class="mi">2</span> <span class="o">*</span> <span class="p">(</span><span class="mi">512</span> <span class="o">*</span> <span class="mi">4096</span> <span class="o">+</span> <span class="mi">4096</span> <span class="o">*</span> <span class="mi">4096</span> <span class="o">+</span> <span class="mi">512</span> <span class="o">*</span> <span class="mi">4096</span><span class="p">),</span> <span class="n">NVIDIA_T4</span>
+<a id="__codelineno-3-35" name="__codelineno-3-35" href="#__codelineno-3-35"></a>    <span class="p">)</span>
+<a id="__codelineno-3-36" name="__codelineno-3-36" href="#__codelineno-3-36"></a>    <span class="k">assert</span> <span class="n">regime_pre</span> <span class="o">==</span> <span class="s2">"compute-bound"</span>
+<a id="__codelineno-3-37" name="__codelineno-3-37" href="#__codelineno-3-37"></a>    <span class="k">assert</span> <span class="n">NVIDIA_H100_SXM</span><span class="o">.</span><span class="n">ridge_point_flops_per_byte</span> <span class="o">==</span> <span class="n">pytest</span><span class="o">.</span><span class="n">approx</span><span class="p">(</span><span class="mf">295.22388</span><span class="p">,</span> <span class="n">rel</span><span class="o">=</span><span class="mf">1e-3</span><span class="p">)</span>
+<a id="__codelineno-3-38" name="__codelineno-3-38" href="#__codelineno-3-38"></a>
+<a id="__codelineno-3-39" name="__codelineno-3-39" href="#__codelineno-3-39"></a>
+<a id="__codelineno-3-40" name="__codelineno-3-40" href="#__codelineno-3-40"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_int8_quantization_and_speculative_decoding_exactness</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<a id="__codelineno-3-41" name="__codelineno-3-41" href="#__codelineno-3-41"></a>    <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="mi">7</span><span class="p">)</span>
+<a id="__codelineno-3-42" name="__codelineno-3-42" href="#__codelineno-3-42"></a>    <span class="n">w</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">,</span> <span class="p">(</span><span class="mi">16</span><span class="p">,</span> <span class="mi">32</span><span class="p">))</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+<a id="__codelineno-3-43" name="__codelineno-3-43" href="#__codelineno-3-43"></a>    <span class="n">q</span><span class="p">,</span> <span class="n">scales</span> <span class="o">=</span> <span class="n">quantize_per_channel_int8</span><span class="p">(</span><span class="n">w</span><span class="p">)</span>
+<a id="__codelineno-3-44" name="__codelineno-3-44" href="#__codelineno-3-44"></a>    <span class="k">assert</span> <span class="n">q</span><span class="o">.</span><span class="n">dtype</span> <span class="o">==</span> <span class="n">np</span><span class="o">.</span><span class="n">int8</span>
+<a id="__codelineno-3-45" name="__codelineno-3-45" href="#__codelineno-3-45"></a>    <span class="n">w_hat</span> <span class="o">=</span> <span class="n">dequantize_per_channel_int8</span><span class="p">(</span><span class="n">q</span><span class="p">,</span> <span class="n">scales</span><span class="p">)</span>
+<a id="__codelineno-3-46" name="__codelineno-3-46" href="#__codelineno-3-46"></a>    <span class="c1"># Per-channel INT8 error is tiny (&lt; 1% of max abs)</span>
+<a id="__codelineno-3-47" name="__codelineno-3-47" href="#__codelineno-3-47"></a>    <span class="k">assert</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">w</span> <span class="o">-</span> <span class="n">w_hat</span><span class="p">)))</span> <span class="o">&lt;</span> <span class="mf">0.02</span>
+<a id="__codelineno-3-48" name="__codelineno-3-48" href="#__codelineno-3-48"></a>
+<a id="__codelineno-3-49" name="__codelineno-3-49" href="#__codelineno-3-49"></a>    <span class="c1"># Speculative decoding: when draft_probs == target_probs, all K tokens + 1 bonus are accepted!</span>
+<a id="__codelineno-3-50" name="__codelineno-3-50" href="#__codelineno-3-50"></a>    <span class="n">p</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.7</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">],</span> <span class="p">[</span><span class="mf">0.6</span><span class="p">,</span> <span class="mf">0.3</span><span class="p">,</span> <span class="mf">0.1</span><span class="p">],</span> <span class="p">[</span><span class="mf">0.2</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">,</span> <span class="mf">0.6</span><span class="p">]])</span>
+<a id="__codelineno-3-51" name="__codelineno-3-51" href="#__codelineno-3-51"></a>    <span class="n">out</span> <span class="o">=</span> <span class="n">speculative_verify_step</span><span class="p">([</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">],</span> <span class="n">draft_probs</span><span class="o">=</span><span class="n">p</span><span class="p">[:</span><span class="mi">2</span><span class="p">],</span> <span class="n">target_probs</span><span class="o">=</span><span class="n">p</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="n">rng</span><span class="p">)</span>
+<a id="__codelineno-3-52" name="__codelineno-3-52" href="#__codelineno-3-52"></a>    <span class="k">assert</span> <span class="nb">len</span><span class="p">(</span><span class="n">out</span><span class="p">)</span> <span class="o">==</span> <span class="mi">3</span>  <span class="c1"># 2 accepted + 1 bonus token</span>
+<a id="__codelineno-3-53" name="__codelineno-3-53" href="#__codelineno-3-53"></a>    <span class="k">assert</span> <span class="n">out</span><span class="p">[:</span><span class="mi">2</span><span class="p">]</span> <span class="o">==</span> <span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">]</span>
+<a id="__codelineno-3-54" name="__codelineno-3-54" href="#__codelineno-3-54"></a>
+<a id="__codelineno-3-55" name="__codelineno-3-55" href="#__codelineno-3-55"></a>    <span class="c1"># When draft proposes an impossible token (target prob = 0), it is ALWAYS rejected and corrected!</span>
+<a id="__codelineno-3-56" name="__codelineno-3-56" href="#__codelineno-3-56"></a>    <span class="n">bad_draft</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">]])</span>
+<a id="__codelineno-3-57" name="__codelineno-3-57" href="#__codelineno-3-57"></a>    <span class="n">target</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">]])</span>
+<a id="__codelineno-3-58" name="__codelineno-3-58" href="#__codelineno-3-58"></a>    <span class="n">out2</span> <span class="o">=</span> <span class="n">speculative_verify_step</span><span class="p">([</span><span class="mi">0</span><span class="p">],</span> <span class="n">draft_probs</span><span class="o">=</span><span class="n">bad_draft</span><span class="p">,</span> <span class="n">target_probs</span><span class="o">=</span><span class="n">target</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="n">rng</span><span class="p">)</span>
+<a id="__codelineno-3-59" name="__codelineno-3-59" href="#__codelineno-3-59"></a>    <span class="k">assert</span> <span class="n">out2</span> <span class="o">==</span> <span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+<a id="__codelineno-3-60" name="__codelineno-3-60" href="#__codelineno-3-60"></a>
+<a id="__codelineno-3-61" name="__codelineno-3-61" href="#__codelineno-3-61"></a>
+<a id="__codelineno-3-62" name="__codelineno-3-62" href="#__codelineno-3-62"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_tensor_parallel_mlp_matches_single_gpu_and_disagg_sim</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<a id="__codelineno-3-63" name="__codelineno-3-63" href="#__codelineno-3-63"></a>    <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="mi">11</span><span class="p">)</span>
+<a id="__codelineno-3-64" name="__codelineno-3-64" href="#__codelineno-3-64"></a>    <span class="n">x</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">16</span><span class="p">))</span>
+<a id="__codelineno-3-65" name="__codelineno-3-65" href="#__codelineno-3-65"></a>    <span class="n">w_up</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">,</span> <span class="p">(</span><span class="mi">16</span><span class="p">,</span> <span class="mi">32</span><span class="p">))</span>
+<a id="__codelineno-3-66" name="__codelineno-3-66" href="#__codelineno-3-66"></a>    <span class="n">w_down</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">,</span> <span class="p">(</span><span class="mi">32</span><span class="p">,</span> <span class="mi">16</span><span class="p">))</span>
+<a id="__codelineno-3-67" name="__codelineno-3-67" href="#__codelineno-3-67"></a>
+<a id="__codelineno-3-68" name="__codelineno-3-68" href="#__codelineno-3-68"></a>    <span class="n">ref</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">x</span> <span class="o">@</span> <span class="n">w_up</span><span class="p">)</span> <span class="o">@</span> <span class="n">w_down</span>
+<a id="__codelineno-3-69" name="__codelineno-3-69" href="#__codelineno-3-69"></a>    <span class="n">tp_out</span><span class="p">,</span> <span class="n">comm_bytes</span> <span class="o">=</span> <span class="n">simulate_tensor_parallel_mlp</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">w_up</span><span class="p">,</span> <span class="n">w_down</span><span class="p">,</span> <span class="n">tp_size</span><span class="o">=</span><span class="mi">4</span><span class="p">)</span>
+<a id="__codelineno-3-70" name="__codelineno-3-70" href="#__codelineno-3-70"></a>    <span class="k">assert</span> <span class="n">np</span><span class="o">.</span><span class="n">allclose</span><span class="p">(</span><span class="n">tp_out</span><span class="p">,</span> <span class="n">ref</span><span class="p">,</span> <span class="n">atol</span><span class="o">=</span><span class="mf">1e-10</span><span class="p">)</span>
+<a id="__codelineno-3-71" name="__codelineno-3-71" href="#__codelineno-3-71"></a>    <span class="k">assert</span> <span class="n">comm_bytes</span> <span class="o">&gt;</span> <span class="mi">0</span>
+<a id="__codelineno-3-72" name="__codelineno-3-72" href="#__codelineno-3-72"></a>
+<a id="__codelineno-3-73" name="__codelineno-3-73" href="#__codelineno-3-73"></a>    <span class="n">res</span> <span class="o">=</span> <span class="n">simulate_prefill_decode_disaggregation</span><span class="p">(</span><span class="n">prompt_tokens</span><span class="o">=</span><span class="mi">2048</span><span class="p">,</span> <span class="n">kv_bytes_per_token</span><span class="o">=</span><span class="mi">131_072</span><span class="p">,</span> <span class="n">link_gb_s</span><span class="o">=</span><span class="mf">50.0</span><span class="p">)</span>
+<a id="__codelineno-3-74" name="__codelineno-3-74" href="#__codelineno-3-74"></a>    <span class="k">assert</span> <span class="n">res</span><span class="o">.</span><span class="n">disagg_itl_ms</span> <span class="o">&lt;</span> <span class="n">res</span><span class="o">.</span><span class="n">colocated_itl_ms</span>
+<a id="__codelineno-3-75" name="__codelineno-3-75" href="#__codelineno-3-75"></a>    <span class="k">assert</span> <span class="n">res</span><span class="o">.</span><span class="n">kv_transfer_ms</span> <span class="o">==</span> <span class="n">pytest</span><span class="o">.</span><span class="n">approx</span><span class="p">(</span><span class="mf">5.3687</span><span class="p">,</span> <span class="n">rel</span><span class="o">=</span><span class="mf">1e-3</span><span class="p">)</span>
+</code></pre></div>
+</details>
+<p><strong>Notebook:</strong> <a href="../notebooks/18_kaggle_2gpu_allreduce.ipynb">Download <code>18_kaggle_2gpu_allreduce.ipynb</code></a>, then open it in Google Colab or Kaggle (<strong>File -&gt; Upload notebook</strong>).</p>
+<h2 id="11-interview-corner" class="ti-num"><span class="ti-secnum">11.</span>Interview Corner<a class="headerlink" href="#11-interview-corner" title="Permanent link">&para;</a></h2>
+<ol>
+<li>
+<p><strong>Explain Megatron-style Tensor Parallelism for an MLP block and why it only needs 1 <code>AllReduce</code>.</strong> <em>(know deeply)</em></p>
+<ul>
+<li><strong>Strong answer:</strong> Shard the first linear layer (<code>W_up</code>) column-wise so each GPU computes its slice of the hidden dimension and applies the elementwise non-linearity locally with zero communication. Shard the second linear layer (<code>W_down</code>) row-wise so each GPU computes a partial sum of the full output, then sum all partials with 1 <code>AllReduce</code>.</li>
+<li><strong>Likely follow-up:</strong> <em>What happens if you shard <code>W_up</code> row-wise instead?</em> (You would need an extra <code>AllReduce</code> <em>before</em> the non-linearity!)</li>
+</ul>
+</li>
+<li>
+<p><strong>Compare Tensor Parallelism, Pipeline Parallelism, and Data Parallelism for LLM inference.</strong> <em>(know deeply)</em></p>
+<ul>
+<li><strong>Strong answer:</strong> Data Parallelism (independent replicas) maximizes throughput with zero sync overhead when the model fits on 1 GPU. TP shards every layer across NVLink-connected GPUs to lower single-request latency and fit larger models. PP shards layers across nodes with tiny communication volume, increasing throughput for huge models without lowering single-request latency.</li>
+<li><strong>Likely follow-up:</strong> <em>What is the best combo for a 405B model on 2 nodes of 8×H100?</em> (<code>TP = 8</code> inside each node over NVLink + <code>PP = 2</code> across the 2 nodes.)</li>
+</ul>
+</li>
+<li>
+<p><strong>Why do large-scale LLM deployments disaggregate Prefill and Decode onto separate GPU pools?</strong> <em>(know deeply)</em></p>
+<ul>
+<li><strong>Strong answer:</strong> It eliminates prefill-decode interference completely, allows independent TP/hardware configs for compute-bound prefill vs. bandwidth-bound decode, and lets you scale the P:D GPU ratio to match prompt-to-output ratios.</li>
+<li><strong>Likely follow-up:</strong> <em>What is the main requirement for disaggregation to work?</em> (High-bandwidth low-latency KV transfer like RDMA/InfiniBand or NVLink.)</li>
+</ul>
+</li>
+<li>
+<p><strong>How does <code>AllReduce</code> communication scale with <code>TP</code> size?</strong> <em>(working knowledge)</em></p>
+<ul>
+<li><strong>Strong answer:</strong> Ring <code>AllReduce</code> moves <span class="arithmatex">\(2 \frac{P-1}{P} B_{\text{bytes}}\)</span> per GPU—approaching <span class="arithmatex">\(2 B_{\text{bytes}}\)</span> regardless of <span class="arithmatex">\(P\)</span> for large tensors, though hop latency grows linearly with <span class="arithmatex">\(P\)</span> for tiny decode activations (which is why small-batch TP becomes latency-bound!).</li>
+<li><strong>Likely follow-up:</strong> <em>Why does <code>TP</code> rarely go past 8?</em> (Crossing out of an 8-GPU NVLink domain onto slower inter-node networking makes 160 <code>AllReduce</code>s per token prohibitively slow.)</li>
+</ul>
+</li>
+<li>
+<p><strong>What is Expert Parallelism (EP) for Mixture-of-Experts (MoE) models?</strong> <em>(just recognise)</em></p>
+<ul>
+<li><strong>Strong answer:</strong> Placing different MoE experts on different GPUs and routing tokens to their selected experts via <code>AllToAll</code> collectives—avoiding replicating massive total parameter counts on every GPU.</li>
+<li><strong>Likely follow-up:</strong> <em>What is the main operational headache of EP?</em> (Load imbalance when certain "hot" experts receive far more tokens than others.)</li>
+</ul>
+</li>
+</ol>
+<h2 id="12-recap" class="ti-num"><span class="ti-secnum">12.</span>Recap<a class="headerlink" href="#12-recap" title="Permanent link">&para;</a></h2>
+<p><strong>Key points</strong></p>
+<ul>
+<li>Megatron TP shards <code>W_up</code> column-wise and <code>W_down</code> row-wise, requiring only 2 <code>AllReduce</code>s per Transformer layer (needs NVLink).</li>
+<li>PP scales across nodes with minimal bandwidth but does not reduce single-request latency.</li>
+<li>Disaggregating Prefill and Decode eliminates interference and decouples P/D scaling when fast KV transfer (RDMA/NVLink) is available.</li>
+</ul>
+<p><strong>Self-check</strong></p>
+<ul>
+<li>Why did <code>simulate_tensor_parallel_mlp</code> match single-GPU <code>ref</code> to <code>1e-10</code> with only 1 sum at the end?</li>
+<li>Why is 10 Gbps Ethernet too slow for disaggregated Llama-3 8B KV transfer?</li>
+</ul>
+<p><strong>Further reading</strong></p>
+<ol>
+<li><a href="https://www.usenix.org/conference/osdi24/presentation/zhong-yinmin">DistServe: Disaggregating Prefill and Decoding for Goodput-optimized LLM Serving (OSDI '24)</a> — the foundational P/D disaggregation paper.</li>
+<li><a href="https://jax-ml.github.io/scaling-book/inference/">All About Transformer Inference — How To Scale Your Model</a> — read "Distributing Inference Over Multiple Accelerators".</li>
+<li><a href="https://www.kaggle.com/docs/notebooks">Kaggle Notebooks Documentation</a> — GPU T4 x2 specs for running the optional 2-GPU exercise.</li>
+</ol>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../post17/" class="md-footer__link md-footer__link--prev" aria-label="Previous: 17. Quantization &amp; Speculative Decoding">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                17. Quantization & Speculative Decoding
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <div class="ti-footpos">Post 18 of 20</div><a href="../post19/" class="md-footer__link md-footer__link--next" aria-label="Next: 19. Docker, Kubernetes &amp; Autoscaling">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                19. Docker, Kubernetes & Autoscaling
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.instant", "navigation.sections", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.tabs.link"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../javascripts/mathjax.js"></script>
+      
+        <script src="https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js"></script>
+      
+    
+  </body>
+</html>

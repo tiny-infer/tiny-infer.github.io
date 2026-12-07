@@ -1,0 +1,2232 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="A 20-post hands-on course: build, explain, and debug a distributed LLM inference engine.">
+      
+      
+      
+        <link rel="canonical" href="https://tiny-infer.github.io/post19/">
+      
+      
+        <link rel="prev" href="../post18/">
+      
+      
+        <link rel="next" href="../post20/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>19. Docker, Kubernetes & Autoscaling - tiny-infer</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Source+Serif+4:300,300i,400,400i,700,700i%7CRed+Hat+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Source Serif 4";--md-code-font:"Red Hat Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../stylesheets/tiny-infer.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  <!-- Keep this study guide out of search engines; it is shared by link only. -->
+  <meta name="robots" content="noindex, nofollow">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#post-19-docker-kubernetes-and-autoscaling" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="tiny-infer" class="md-header__button md-logo" aria-label="tiny-infer" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 19v-3h8v3zm-4.5-6L2.47 7h4.24l4.96 4.95c.58.59.58 1.55 0 2.12L6.74 19H2.5z"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            tiny-infer
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              19. Docker, Kubernetes & Autoscaling
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <div class="ti-runhead" aria-hidden="true">Post 19 of 20  ·  Phase 5: Production &amp; Interviews</div><form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="tiny-infer" class="md-nav__button md-logo" aria-label="tiny-infer" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 19v-3h8v3zm-4.5-6L2.47 7h4.24l4.96 4.95c.58.59.58 1.55 0 2.12L6.74 19H2.5z"/></svg>
+
+    </a>
+    tiny-infer
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Home
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Setup (Windows, macOS, Linux)
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../labs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      How the Labs Work
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Phase 1: How One Request Works
+    
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    
+      Phase 1: How One Request Works
+    
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post01/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">1.</span>Request Lifecycle
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post02/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">2.</span>Inference by Hand
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post03/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">3.</span>Prefill, Decode & KV Cache
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Phase 2: Single-Node Engine
+    
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    
+      Phase 2: Single-Node Engine
+    
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post04/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">4.</span>HTTP, Async & Streaming
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post05/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">5.</span>Processes, Threads & GIL
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post06/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">6.</span>Queues & Continuous Batching
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post07/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">7.</span>Scheduling & Preemption
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post08/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">8.</span>PagedAttention & Prefix Cache
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post09/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">9.</span>Measuring & Prometheus
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Phase 3: Distributed Serving
+    
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    
+      Phase 3: Distributed Serving
+    
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post10/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">10.</span>Sockets, RPC & gRPC
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post11/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">11.</span>Multi-Worker & Cache Routing
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post12/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">12.</span>Failures & Stream Recovery
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post13/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">13.</span>Replication & Consistency
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Phase 4: GPUs & Scale-Out
+    
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    
+      Phase 4: GPUs & Scale-Out
+    
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post14/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">14.</span>GPU Architecture & Roofline
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post15/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">15.</span>CUDA from Zero
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post16/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">16.</span>Triton & FlashAttention
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post17/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">17.</span>Quantization & Speculative Decoding
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post18/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">18.</span>Parallelism & Disaggregation
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Phase 5: Production & Interviews
+    
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    
+      Phase 5: Production & Interviews
+    
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">19.</span>Docker, Kubernetes & Autoscaling
+    
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">19.</span>Docker, Kubernetes & Autoscaling
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-the-problem" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">1.</span>The Problem
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-intuition" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">2.</span>Intuition
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-how-it-really-works" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">3.</span>How It Really Works
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-math-where-it-matters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">4.</span>Math Where It Matters
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">5.</span>Code
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-trade-offs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">6.</span>Trade-offs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-how-real-systems-do-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">7.</span>How Real Systems Do It
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-break-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">8.</span>Break It
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-exercises" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">9.</span>Exercises
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="9.Exercises">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#easy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Easy
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#medium" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Medium
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#hard" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hard
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#challenge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Challenge
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-add-to-mini-infer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">10.</span>Add to mini-infer
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="10.Add to mini-infer">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#full-source-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Full source code
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11-interview-corner" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">11.</span>Interview Corner
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#12-recap" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">12.</span>Recap
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post20/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">20.</span>Final System Design & Interview
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-the-problem" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">1.</span>The Problem
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-intuition" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">2.</span>Intuition
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-how-it-really-works" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">3.</span>How It Really Works
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-math-where-it-matters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">4.</span>Math Where It Matters
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">5.</span>Code
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-trade-offs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">6.</span>Trade-offs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-how-real-systems-do-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">7.</span>How Real Systems Do It
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-break-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">8.</span>Break It
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-exercises" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">9.</span>Exercises
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="9.Exercises">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#easy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Easy
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#medium" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Medium
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#hard" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hard
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#challenge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Challenge
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-add-to-mini-infer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">10.</span>Add to mini-infer
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="10.Add to mini-infer">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#full-source-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Full source code
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11-interview-corner" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">11.</span>Interview Corner
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#12-recap" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">12.</span>Recap
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="post-19-docker-kubernetes-and-autoscaling"><span class="ti-sr">Post 19: </span>Docker, Kubernetes and Autoscaling<a class="headerlink" href="#post-19-docker-kubernetes-and-autoscaling" title="Permanent link">&para;</a></h1><p class="ti-meta"><span class="ti-pos">Post 19 of 20  ·  Phase 5: Production &amp; Interviews</span><span>Lab 19 · hands-on version coming</span><span>about 12 min read</span></p>
+<h2 id="1-the-problem" class="ti-num"><span class="ti-secnum">1.</span>The Problem<a class="headerlink" href="#1-the-problem" title="Permanent link">&para;</a></h2>
+<p>Your <code>mini-infer</code> engine works great on your laptop. Now you deploy it to Kubernetes with default web-app settings: a standard <code>livenessProbe</code>, a 5-second shutdown window, and a Horizontal Pod Autoscaler (HPA) scaling on <strong>CPU utilization &gt; 70%</strong>.</p>
+<p>Three production disasters happen in the first week:</p>
+<ol>
+<li><strong>Infinite crash loops on cold start:</strong> Downloading and loading a 14 GB model into VRAM takes 90 seconds. Kubernetes's default <code>livenessProbe</code> pings <code>/health</code> at second 15, sees no reply, kills the container, and restarts it—trapping your pod in <code>CrashLoopBackOff</code> forever!</li>
+<li><strong>Autoscaling never triggers during a traffic meltdown:</strong> Your GPU is 100% saturated with 50 requests queued in memory and p99 TTFT at 8 seconds, yet the host CPU sits calmly at 25%! Because your HPA watches CPU %, Kubernetes refuses to add a single replica.</li>
+<li><strong>Dropped streams on every deploy:</strong> During a rolling update, Kubernetes sends <code>SIGTERM</code> and force-kills the pod 5 seconds later—chopping 40 active SSE streams off mid-sentence!</li>
+</ol>
+<h2 id="2-intuition" class="ti-num"><span class="ti-secnum">2.</span>Intuition<a class="headerlink" href="#2-intuition" title="Permanent link">&para;</a></h2>
+<p>Deploying an LLM worker pod is like launching a commercial airliner, not a bicycle:</p>
+<ul>
+<li><strong>Container (<code>Dockerfile</code>):</strong> A sealed shipping crate containing the exact Python version, CUDA/PyTorch libraries, and <code>mini-infer</code> code so it runs identically everywhere.</li>
+<li><strong><code>startupProbe</code> vs. <code>readinessProbe</code> vs. <code>livenessProbe</code>:</strong><ul>
+<li><code>startupProbe</code>: <em>"Give the plane 150 seconds to warm up its engines before checking anything else."</em></li>
+<li><code>readinessProbe</code>: <em>"Are the engines warm and KV cache healthy? Only send passengers (traffic) when Yes."</em></li>
+<li><code>livenessProbe</code>: <em>"Did the plane stall permanently mid-flight? Only then restart it."</em></li>
+</ul>
+</li>
+<li><strong>Queue-depth HPA:</strong> Don't check how hard the ticket agent is sweating (CPU %)—check <strong>how long the boarding line is</strong> (<code>mini_infer_queued_requests</code>)!</li>
+</ul>
+<p><strong>Where this analogy stops being true:</strong></p>
+<ul>
+<li><strong>Cold starts still limit reactive autoscaling.</strong> Even with the right HPA metric, spinning up a new GPU node + pulling a 10 GB container image + loading 14 GB of weights takes 1–5 minutes. Production teams combine <strong>warm headroom</strong> (scale up early at low queue depth), <strong>local NVMe/network model caches</strong>, and <strong>pre-warmed standby nodes</strong>.</li>
+</ul>
+<h2 id="3-how-it-really-works" class="ti-num"><span class="ti-secnum">3.</span>How It Really Works<a class="headerlink" href="#3-how-it-really-works" title="Permanent link">&para;</a></h2>
+<pre class="mermaid"><code>flowchart TD
+    D["Docker Image (python:3.11-slim + mini_infer)"] --&gt; K["Kubernetes Pod Startup"]
+    K --&gt; S["1. startupProbe (up to 150s for model weight load + warmup)"]
+    S --&gt;|"Passes"| R["2. readinessProbe (/health -&gt; Service adds Pod to Endpoints)"]
+    R --&gt; L["3. livenessProbe (restarts Pod only if hung)"]
+    M["Prometheus scrapes /metrics -&gt; mini_infer_queued_requests"] --&gt; H["HPA (HorizontalPodAutoscaler: target avg queue = 4)"]
+    H --&gt;|"Scale replicas 2 -&gt; 10"| K</code></pre>
+<p>Key Kubernetes production settings in <code>deploy/k8s/mini-infer.yaml</code>:</p>
+<ol>
+<li><strong><code>startupProbe</code> (<code>failureThreshold: 30</code>, <code>periodSeconds: 5</code> = 150 s grace):</strong> Disables <code>livenessProbe</code> until the model finishes loading and running its warmup forward pass (avoiding Post 5's <code>mmap</code> page-fault cold-start spike!).</li>
+<li><strong><code>readinessProbe</code>:</strong> Controls whether the Kubernetes <code>Service</code> routes traffic to the pod. When a pod is overloaded or draining, failing <code>readinessProbe</code> stops <em>new</em> traffic without killing active streams.</li>
+<li><strong><code>terminationGracePeriodSeconds: 60</code>:</strong> On <code>SIGTERM</code>, the pod stops accepting new requests (readiness fails) and drains existing SSE streams gracefully for up to 60 seconds before exiting.</li>
+<li><strong>Custom-metric HPA (<code>autoscaling/v2</code>):</strong> Scales replicas from <code>minReplicas: 2</code> to <code>maxReplicas: 10</code> whenever average <code>mini_infer_queued_requests</code> exceeds <code>4</code> per pod (exposed via Prometheus Adapter / KEDA).</li>
+</ol>
+<h2 id="4-math-where-it-matters" class="ti-num"><span class="ti-secnum">4.</span>Math Where It Matters<a class="headerlink" href="#4-math-where-it-matters" title="Permanent link">&para;</a></h2>
+<p><strong>Cold-start buffer sizing for traffic spikes:</strong></p>
+<p>Suppose traffic suddenly jumps by <span class="arithmatex">\(\Delta \lambda = 20\text{ req/s}\)</span>, each replica handles <span class="arithmatex">\(C_{\text{rep}} = 5\text{ req/s}\)</span>, and bringing a new GPU pod online (image pull + weight load + CUDA graph capture) takes <span class="arithmatex">\(T_{\text{cold}} = 90\text{ s}\)</span>.</p>
+<ul>
+<li>New replicas needed: <span class="arithmatex">\(\Delta \lambda / C_{\text{rep}} = 20 / 5 = \mathbf{4\text{ new replicas}}\)</span>.</li>
+<li>
+<p>Requests arriving <em>before</em> the new replicas become ready:</p>
+<div class="arithmatex">\[N_{\text{backlog}} = \Delta \lambda \cdot T_{\text{cold}} = 20 \times 90 = \mathbf{1{,}800\text{ requests}}\]</div>
+</li>
+</ul>
+<p>Without spare headroom (<code>scale_up_threshold</code> well below 100%, say at 60–70% utilization or <code>queued_requests = 4</code>), those 1,800 requests either time out or get rejected with HTTP 503 during the 90-second cold start!</p>
+<h2 id="5-code" class="ti-num"><span class="ti-secnum">5.</span>Code<a class="headerlink" href="#5-code" title="Permanent link">&para;</a></h2>
+<p>Look at our <code>deploy/Dockerfile</code> and <code>deploy/k8s/mini-infer.yaml</code> (<strong>Docker build and Kubernetes cluster deployment: not tested in this offline sandbox without a Docker daemon or K8s cluster; file syntax and required fields verified in <code>tests/test_post19_deploy.py</code></strong>):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">FROM</span><span class="w"> </span><span class="s">python:3.11-slim</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="k">WORKDIR</span><span class="w"> </span><span class="s">/app</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="k">COPY</span><span class="w"> </span>pyproject.toml<span class="w"> </span>./
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="k">COPY</span><span class="w"> </span>mini_infer<span class="w"> </span>./mini_infer
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="k">RUN</span><span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>--no-cache-dir<span class="w"> </span><span class="s2">".[server,distributed]"</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="k">EXPOSE</span><span class="w"> </span><span class="s">8000</span>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="k">CMD</span><span class="w"> </span><span class="p">[</span><span class="s2">"uvicorn"</span><span class="p">,</span><span class="w"> </span><span class="s2">"mini_infer.server.api:app"</span><span class="p">,</span><span class="w"> </span><span class="s2">"--host"</span><span class="p">,</span><span class="w"> </span><span class="s2">"0.0.0.0"</span><span class="p">,</span><span class="w"> </span><span class="s2">"--port"</span><span class="p">,</span><span class="w"> </span><span class="s2">"8000"</span><span class="p">]</span>
+</code></pre></div>
+<p>And the queue-depth HPA in <code>deploy/k8s/mini-infer.yaml</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">autoscaling/v2</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">HorizontalPodAutoscaler</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="nt">metadata</span><span class="p">:</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">mini-infer-hpa</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="nt">spec</span><span class="p">:</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">  </span><span class="nt">scaleTargetRef</span><span class="p">:</span>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">    </span><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">apps/v1</span>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">    </span><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Deployment</span>
+<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">mini-infer-worker</span>
+<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">  </span><span class="nt">minReplicas</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
+<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">  </span><span class="nt">maxReplicas</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">10</span>
+<a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">  </span><span class="nt">metrics</span><span class="p">:</span>
+<a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Pods</span>
+<a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="w">      </span><span class="nt">pods</span><span class="p">:</span>
+<a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="w">        </span><span class="nt">metric</span><span class="p">:</span>
+<a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a><span class="w">          </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">mini_infer_queued_requests</span>
+<a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a><span class="w">        </span><span class="nt">target</span><span class="p">:</span>
+<a id="__codelineno-1-18" name="__codelineno-1-18" href="#__codelineno-1-18"></a><span class="w">          </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">AverageValue</span>
+<a id="__codelineno-1-19" name="__codelineno-1-19" href="#__codelineno-1-19"></a><span class="w">          </span><span class="nt">averageValue</span><span class="p">:</span><span class="w"> </span><span class="s">"4"</span>
+</code></pre></div>
+<div class="admonition note">
+<p class="admonition-title">What the HPA needs before it can work</p>
+<p><code>mini_infer.server.api</code> serves these numbers at <code>GET /metrics</code> (the <code>MetricsCollector</code> from Post 9). Kubernetes cannot read them directly: you also need Prometheus to scrape the pods and the Prometheus Adapter (or KEDA) to publish <code>mini_infer_queued_requests</code> to the custom-metrics API. One more catch: our simple API sends each request straight to the worker, with no waiting queue, so this gauge always reads <code>0</code> and the HPA would never scale up. Before you rely on it, wire it to a real queue (for example the scheduler's <code>waiting</code> list from Post 7), or scale on <code>mini_infer_active_requests</code> instead.</p>
+</div>
+<p><strong>Local preview commands</strong> (the same on Windows and macOS with Docker Desktop, and on Linux with Docker Engine; not yet tested):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>docker<span class="w"> </span>build<span class="w"> </span>-f<span class="w"> </span>deploy/Dockerfile<span class="w"> </span>-t<span class="w"> </span>mini-infer:0.1.0<span class="w"> </span>.
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>docker<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span><span class="m">8000</span>:8000<span class="w"> </span>mini-infer:0.1.0
+</code></pre></div>
+<h2 id="6-trade-offs" class="ti-num"><span class="ti-secnum">6.</span>Trade-offs<a class="headerlink" href="#6-trade-offs" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Deployment Choice</th>
+<th style="text-align: left;">What you gain</th>
+<th style="text-align: left;">What you pay</th>
+<th style="text-align: left;">When not to use it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Baking model weights into Docker image</td>
+<td style="text-align: left;">Zero runtime download</td>
+<td style="text-align: left;">20+ GB giant images; slow registry pulls</td>
+<td style="text-align: left;">Large models (&gt;5 GB) — mount shared NVMe / fast object storage instead</td>
+</tr>
+<tr>
+<td style="text-align: left;">Queue-depth / KV-usage HPA</td>
+<td style="text-align: left;">Scales accurately on actual LLM bottleneck</td>
+<td style="text-align: left;">Requires Prometheus Adapter or KEDA setup</td>
+<td style="text-align: left;">Never fall back to CPU % for GPU inference!</td>
+</tr>
+<tr>
+<td style="text-align: left;">Over-provisioned warm replicas (<code>minReplicas</code>)</td>
+<td style="text-align: left;">Zero cold-start spikes during bursts</td>
+<td style="text-align: left;">Idle GPU bill at 3 AM</td>
+<td style="text-align: left;">Offline batch queues that can tolerate 3-minute spin-up</td>
+</tr>
+</tbody>
+</table>
+<h2 id="7-how-real-systems-do-it" class="ti-num"><span class="ti-secnum">7.</span>How Real Systems Do It<a class="headerlink" href="#7-how-real-systems-do-it" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>vLLM Production Stack / KServe / Ray Serve:</strong> Mount model weights from pre-warmed node-local NVMe disks (or fast parallel downloaders like Run:ai Model Streamer / S3 Transfer Manager), separate <code>startupProbe</code> from <code>readinessProbe</code>, and autoscale on <code>vllm:num_requests_waiting</code> or <code>vllm:kv_cache_usage_perc</code> via KEDA.</li>
+</ul>
+<h2 id="8-break-it" class="ti-num"><span class="ti-secnum">8.</span>Break It<a class="headerlink" href="#8-break-it" title="Permanent link">&para;</a></h2>
+<p><strong>Bug:</strong> Remove <code>startupProbe</code> from <code>deploy/k8s/mini-infer.yaml</code> and set <code>livenessProbe.initialDelaySeconds: 10</code> on a pod whose model takes 45 seconds to load.</p>
+<p><strong>What happens:</strong> At second 10, 25, and 40, <code>livenessProbe</code> fails (3 retries), so Kubernetes sends <code>SIGKILL</code> at second 40—5 seconds before the model finishes loading—and restarts the container in an infinite <code>CrashLoopBackOff</code>!</p>
+<p><strong>Fix:</strong> Always use a generous <code>startupProbe</code> covering worst-case model load + warmup time so <code>livenessProbe</code> never runs until the server is actually up.</p>
+<h2 id="9-exercises" class="ti-num"><span class="ti-secnum">9.</span>Exercises<a class="headerlink" href="#9-exercises" title="Permanent link">&para;</a></h2>
+<h3 id="easy">Easy<a class="headerlink" href="#easy" title="Permanent link">&para;</a></h3>
+<p><strong>1. <em>(Conceptual)</em> Explain the difference between Kubernetes <code>startupProbe</code>, <code>readinessProbe</code>, and <code>livenessProbe</code>.</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Booting up, receiving traffic, and restarting when stuck.</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<ul>
+<li><code>startupProbe</code> pauses other probes while a slow container finishes loading weights.</li>
+<li><code>readinessProbe</code> decides whether the Kubernetes <code>Service</code> should send traffic to the pod.</li>
+<li><code>livenessProbe</code> restarts the container if it becomes permanently deadlocked.</li>
+</ul>
+</details>
+<p><strong>2. <em>(Prediction)</em> Why does scaling a GPU LLM Deployment on CPU utilization (<code>&gt; 70%</code>) fail in production?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Where do the Transformer weights and KV caches actually run?</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p>Inference runs on the GPU, so host CPU utilization often stays at 15–30% even when the GPU's KV cache is 99% full and 50 requests are stuck in the waiting queue!</p>
+</details>
+<p><strong>3. <em>(Calculation)</em> A pod takes 120 seconds to cold-start. If <code>startupProbe</code> has <code>periodSeconds: 5</code>, what is the minimum <code>failureThreshold</code> needed (with a 25% safety margin)?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p><span class="arithmatex">\(120 \times 1.25 = 150\text{ s}\)</span>; divide by 5 s.</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p><span class="arithmatex">\(150 / 5 = \mathbf{30}\)</span> (<code>failureThreshold: 30</code>).</p>
+</details>
+<h3 id="medium">Medium<a class="headerlink" href="#medium" title="Permanent link">&para;</a></h3>
+<p><strong>4. <em>(Design)</em> Why does <code>deploy/Dockerfile</code> copy <code>pyproject.toml</code> and install dependencies before copying changing source code (layer caching)?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>How does Docker cache build layers?</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p>Docker caches each layer until a file in <code>COPY</code> changes. Installing heavy dependencies (<code>fastapi</code>, <code>grpcio</code>, <code>torch</code>) in an earlier layer lets code-only edits rebuild in 2 seconds instead of re-downloading gigabytes of packages.</p>
+</details>
+<p><strong>5. <em>(Debugging)</em> During a rolling deployment, 10% of users see <code>Connection reset by peer</code> mid-stream even though you set <code>terminationGracePeriodSeconds: 60</code>. You check your app and notice it immediately exits on <code>SIGTERM</code> instead of waiting for active SSE streams to finish! What is missing?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Does Kubernetes stop sending new traffic at the exact instant <code>SIGTERM</code> arrives, and does your app wait for active streams?</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p>Two things: (1) add a <code>preStop</code> sleep hook (e.g., <code>sleep 5</code>) so Kubernetes endpoints propagate removal to routers before the socket stops accepting connections, and (2) handle <code>SIGTERM</code> gracefully in the server so it fails <code>/health</code> readiness immediately while letting existing SSE streams finish before shutting down.</p>
+</details>
+<p><strong>6. <em>(Calculation)</em> If each GPU pod handles 8 req/s and cold start takes 60 s, how many requests arrive during a +16 req/s spike before 2 new pods come online?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Multiply <span class="arithmatex">\(+16\text{ req/s} \times 60\text{ s}\)</span>.</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p><span class="arithmatex">\(16 \times 60 = \mathbf{960\text{ excess requests}}\)</span> must be absorbed by warm headroom (or shed via 503 backpressure).</p>
+</details>
+<h3 id="hard">Hard<a class="headerlink" href="#hard" title="Permanent link">&para;</a></h3>
+<p><strong>7. <em>(Design)</em> Name three concrete engineering techniques to cut a 70B model's Kubernetes cold-start time from 5 minutes down to under 30 seconds.</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Think of container image size, weight storage/streaming, and CUDA Graph / JIT compilation.</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<ol>
+<li><strong>Local NVMe / shared high-speed model cache:</strong> Pre-stage <code>.safetensors</code> weights on node NVMe or stream directly from high-throughput object storage into GPU memory (never bake 140 GB into the Docker image!).</li>
+<li><strong>Pre-pulled base images &amp; slim containers:</strong> Keep the runtime image small and pre-pulled on GPU nodes via a DaemonSet.</li>
+<li><strong>Persistent compilation caches / GPU snapshots:</strong> Cache <code>torch.compile</code> / Triton artifacts on disk so new pods skip 60+ seconds of JIT compilation on every boot.</li>
+</ol>
+</details>
+<p><strong>8. <em>(Conceptual)</em> Why should an HPA scale <em>up</em> aggressively (short stabilization window) and scale <em>down</em> slowly (long stabilization window, e.g., 5–10 minutes) for LLM workers?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Think about cold-start cost AND losing warm prefix caches!</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p>Scaling up slowly causes minutes of SLO violations. Scaling down too quickly kills a pod holding gigabytes of warm KV prefix caches—and if traffic bounces back 2 minutes later, you pay a painful 90-second cold start all over again!</p>
+</details>
+<h3 id="challenge">Challenge<a class="headerlink" href="#challenge" title="Permanent link">&para;</a></h3>
+<p><strong>9. <em>(System Design)</em> You run a Kubernetes cluster with 20 GPU replicas behind your cache-aware Router (Post 11). If you route traffic through a default Kubernetes <code>ClusterIP</code> Service (<code>mini-infer-svc</code>), your cache-aware Router cannot see individual Pod IPs—so <code>ClusterIP</code> does random L4 iptables balancing and destroys your prefix cache! How do you wire your Router to discover individual Worker Pod IPs in Kubernetes?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Think of a <strong>Headless Service</strong> (<code>clusterIP: None</code>) or watching the Kubernetes <code>EndpointSlice</code> API!</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p>Create a <strong>Headless Service</strong> (<code>clusterIP: None</code>), which returns every ready worker Pod's direct IP via DNS (or let the Router watch Kubernetes <code>EndpointSlice</code> objects directly). Now the Router maintains direct gRPC channels to each Worker Pod IP, enabling full cache-aware routing, per-pod load tracking, and mid-stream failover!</p>
+</details>
+<h2 id="10-add-to-mini-infer" class="ti-num"><span class="ti-secnum">10.</span>Add to <code>mini-infer</code><a class="headerlink" href="#10-add-to-mini-infer" title="Permanent link">&para;</a></h2>
+<p><strong>Files created:</strong></p>
+<ol>
+<li><code>deploy/Dockerfile</code> — container image for <code>mini-infer</code>.</li>
+<li><code>deploy/k8s/mini-infer.yaml</code> — Kubernetes <code>Deployment</code> (with startup/readiness/liveness probes and graceful drain), <code>Service</code>, and queue-depth <code>HorizontalPodAutoscaler</code>.</li>
+<li><code>tests/test_post19_deploy.py</code> — validates Dockerfile, K8s manifest fields, and all 5 Phase 4 Jupyter notebooks (<strong>tested in Python 3.11; actual Docker build and K8s cluster apply are not tested in this offline sandbox</strong>).</li>
+</ol>
+<p><strong>Verify it works:</strong> Run <code>pytest -v</code> (34/34 tests passing across Posts 1–19; last run with Python 3.14 on Windows).</p>
+<h3 id="full-source-code">Full source code<a class="headerlink" href="#full-source-code" title="Permanent link">&para;</a></h3>
+<p>The complete files for this post, pulled from the <code>mini-infer</code> repository each time the site is built, so they always match the tested code. Click a file name to expand it.</p>
+<details class="example">
+<summary><code>deploy/Dockerfile</code></summary>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="c"># Lightweight single-stage container image for mini-infer (Post 19)</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="k">FROM</span><span class="w"> </span><span class="s">python:3.11-slim</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="k">WORKDIR</span><span class="w"> </span><span class="s">/app</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="c"># Copy package metadata first for Docker layer caching</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="k">COPY</span><span class="w"> </span>pyproject.toml<span class="w"> </span>./
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="k">COPY</span><span class="w"> </span>mini_infer<span class="w"> </span>./mini_infer
+<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a>
+<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="k">RUN</span><span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>--no-cache-dir<span class="w"> </span><span class="s2">".[server,distributed]"</span>
+<a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a>
+<a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="k">EXPOSE</span><span class="w"> </span><span class="s">8000</span>
+<a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a>
+<a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a><span class="c"># Health check hits FastAPI /health</span>
+<a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a><span class="k">HEALTHCHECK</span><span class="w"> </span>--interval<span class="o">=</span>15s<span class="w"> </span>--timeout<span class="o">=</span>3s<span class="w"> </span>--start-period<span class="o">=</span>20s<span class="w"> </span>--retries<span class="o">=</span><span class="m">3</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a><span class="w">  </span>CMD<span class="w"> </span>python<span class="w"> </span>-c<span class="w"> </span><span class="s2">"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nb">exit</span><span class="w"> </span><span class="m">1</span>
+<a id="__codelineno-3-17" name="__codelineno-3-17" href="#__codelineno-3-17"></a>
+<a id="__codelineno-3-18" name="__codelineno-3-18" href="#__codelineno-3-18"></a><span class="k">CMD</span><span class="w"> </span><span class="p">[</span><span class="s2">"uvicorn"</span><span class="p">,</span><span class="w"> </span><span class="s2">"mini_infer.server.api:app"</span><span class="p">,</span><span class="w"> </span><span class="s2">"--host"</span><span class="p">,</span><span class="w"> </span><span class="s2">"0.0.0.0"</span><span class="p">,</span><span class="w"> </span><span class="s2">"--port"</span><span class="p">,</span><span class="w"> </span><span class="s2">"8000"</span><span class="p">]</span>
+</code></pre></div>
+</details>
+<details class="example">
+<summary><code>deploy/k8s/mini-infer.yaml</code></summary>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">apps/v1</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Deployment</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="nt">metadata</span><span class="p">:</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">mini-infer-worker</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="nt">spec</span><span class="p">:</span>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">  </span><span class="nt">replicas</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
+<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">  </span><span class="nt">selector</span><span class="p">:</span>
+<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="w">    </span><span class="nt">matchLabels</span><span class="p">:</span>
+<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="w">      </span><span class="nt">app</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">mini-infer-worker</span>
+<a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="w">  </span><span class="nt">template</span><span class="p">:</span>
+<a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="w">    </span><span class="nt">metadata</span><span class="p">:</span>
+<a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="w">      </span><span class="nt">labels</span><span class="p">:</span>
+<a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a><span class="w">        </span><span class="nt">app</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">mini-infer-worker</span>
+<a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a><span class="w">    </span><span class="nt">spec</span><span class="p">:</span>
+<a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a><span class="w">      </span><span class="nt">terminationGracePeriodSeconds</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">60</span>
+<a id="__codelineno-4-16" name="__codelineno-4-16" href="#__codelineno-4-16"></a><span class="w">      </span><span class="nt">containers</span><span class="p">:</span>
+<a id="__codelineno-4-17" name="__codelineno-4-17" href="#__codelineno-4-17"></a><span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">mini-infer</span>
+<a id="__codelineno-4-18" name="__codelineno-4-18" href="#__codelineno-4-18"></a><span class="w">          </span><span class="nt">image</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">mini-infer:0.1.0</span>
+<a id="__codelineno-4-19" name="__codelineno-4-19" href="#__codelineno-4-19"></a><span class="w">          </span><span class="nt">ports</span><span class="p">:</span>
+<a id="__codelineno-4-20" name="__codelineno-4-20" href="#__codelineno-4-20"></a><span class="w">            </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">containerPort</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">8000</span>
+<a id="__codelineno-4-21" name="__codelineno-4-21" href="#__codelineno-4-21"></a><span class="w">          </span><span class="nt">resources</span><span class="p">:</span>
+<a id="__codelineno-4-22" name="__codelineno-4-22" href="#__codelineno-4-22"></a><span class="w">            </span><span class="nt">requests</span><span class="p">:</span>
+<a id="__codelineno-4-23" name="__codelineno-4-23" href="#__codelineno-4-23"></a><span class="w">              </span><span class="nt">cpu</span><span class="p">:</span><span class="w"> </span><span class="s">"1"</span>
+<a id="__codelineno-4-24" name="__codelineno-4-24" href="#__codelineno-4-24"></a><span class="w">              </span><span class="nt">memory</span><span class="p">:</span><span class="w"> </span><span class="s">"1Gi"</span>
+<a id="__codelineno-4-25" name="__codelineno-4-25" href="#__codelineno-4-25"></a><span class="w">            </span><span class="nt">limits</span><span class="p">:</span>
+<a id="__codelineno-4-26" name="__codelineno-4-26" href="#__codelineno-4-26"></a><span class="w">              </span><span class="nt">cpu</span><span class="p">:</span><span class="w"> </span><span class="s">"2"</span>
+<a id="__codelineno-4-27" name="__codelineno-4-27" href="#__codelineno-4-27"></a><span class="w">              </span><span class="nt">memory</span><span class="p">:</span><span class="w"> </span><span class="s">"2Gi"</span>
+<a id="__codelineno-4-28" name="__codelineno-4-28" href="#__codelineno-4-28"></a><span class="w">          </span><span class="nt">startupProbe</span><span class="p">:</span>
+<a id="__codelineno-4-29" name="__codelineno-4-29" href="#__codelineno-4-29"></a><span class="w">            </span><span class="nt">httpGet</span><span class="p">:</span>
+<a id="__codelineno-4-30" name="__codelineno-4-30" href="#__codelineno-4-30"></a><span class="w">              </span><span class="nt">path</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/health</span>
+<a id="__codelineno-4-31" name="__codelineno-4-31" href="#__codelineno-4-31"></a><span class="w">              </span><span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">8000</span>
+<a id="__codelineno-4-32" name="__codelineno-4-32" href="#__codelineno-4-32"></a><span class="w">            </span><span class="nt">failureThreshold</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">30</span>
+<a id="__codelineno-4-33" name="__codelineno-4-33" href="#__codelineno-4-33"></a><span class="w">            </span><span class="nt">periodSeconds</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">5</span>
+<a id="__codelineno-4-34" name="__codelineno-4-34" href="#__codelineno-4-34"></a><span class="w">          </span><span class="nt">readinessProbe</span><span class="p">:</span>
+<a id="__codelineno-4-35" name="__codelineno-4-35" href="#__codelineno-4-35"></a><span class="w">            </span><span class="nt">httpGet</span><span class="p">:</span>
+<a id="__codelineno-4-36" name="__codelineno-4-36" href="#__codelineno-4-36"></a><span class="w">              </span><span class="nt">path</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/health</span>
+<a id="__codelineno-4-37" name="__codelineno-4-37" href="#__codelineno-4-37"></a><span class="w">              </span><span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">8000</span>
+<a id="__codelineno-4-38" name="__codelineno-4-38" href="#__codelineno-4-38"></a><span class="w">            </span><span class="nt">periodSeconds</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">5</span>
+<a id="__codelineno-4-39" name="__codelineno-4-39" href="#__codelineno-4-39"></a><span class="w">            </span><span class="nt">timeoutSeconds</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
+<a id="__codelineno-4-40" name="__codelineno-4-40" href="#__codelineno-4-40"></a><span class="w">          </span><span class="nt">livenessProbe</span><span class="p">:</span>
+<a id="__codelineno-4-41" name="__codelineno-4-41" href="#__codelineno-4-41"></a><span class="w">            </span><span class="nt">httpGet</span><span class="p">:</span>
+<a id="__codelineno-4-42" name="__codelineno-4-42" href="#__codelineno-4-42"></a><span class="w">              </span><span class="nt">path</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/health</span>
+<a id="__codelineno-4-43" name="__codelineno-4-43" href="#__codelineno-4-43"></a><span class="w">              </span><span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">8000</span>
+<a id="__codelineno-4-44" name="__codelineno-4-44" href="#__codelineno-4-44"></a><span class="w">            </span><span class="nt">periodSeconds</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">15</span>
+<a id="__codelineno-4-45" name="__codelineno-4-45" href="#__codelineno-4-45"></a><span class="w">            </span><span class="nt">timeoutSeconds</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
+<a id="__codelineno-4-46" name="__codelineno-4-46" href="#__codelineno-4-46"></a><span class="nn">---</span>
+<a id="__codelineno-4-47" name="__codelineno-4-47" href="#__codelineno-4-47"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">v1</span>
+<a id="__codelineno-4-48" name="__codelineno-4-48" href="#__codelineno-4-48"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Service</span>
+<a id="__codelineno-4-49" name="__codelineno-4-49" href="#__codelineno-4-49"></a><span class="nt">metadata</span><span class="p">:</span>
+<a id="__codelineno-4-50" name="__codelineno-4-50" href="#__codelineno-4-50"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">mini-infer-svc</span>
+<a id="__codelineno-4-51" name="__codelineno-4-51" href="#__codelineno-4-51"></a><span class="nt">spec</span><span class="p">:</span>
+<a id="__codelineno-4-52" name="__codelineno-4-52" href="#__codelineno-4-52"></a><span class="w">  </span><span class="nt">selector</span><span class="p">:</span>
+<a id="__codelineno-4-53" name="__codelineno-4-53" href="#__codelineno-4-53"></a><span class="w">    </span><span class="nt">app</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">mini-infer-worker</span>
+<a id="__codelineno-4-54" name="__codelineno-4-54" href="#__codelineno-4-54"></a><span class="w">  </span><span class="nt">ports</span><span class="p">:</span>
+<a id="__codelineno-4-55" name="__codelineno-4-55" href="#__codelineno-4-55"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">80</span>
+<a id="__codelineno-4-56" name="__codelineno-4-56" href="#__codelineno-4-56"></a><span class="w">      </span><span class="nt">targetPort</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">8000</span>
+<a id="__codelineno-4-57" name="__codelineno-4-57" href="#__codelineno-4-57"></a><span class="nn">---</span>
+<a id="__codelineno-4-58" name="__codelineno-4-58" href="#__codelineno-4-58"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">autoscaling/v2</span>
+<a id="__codelineno-4-59" name="__codelineno-4-59" href="#__codelineno-4-59"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">HorizontalPodAutoscaler</span>
+<a id="__codelineno-4-60" name="__codelineno-4-60" href="#__codelineno-4-60"></a><span class="nt">metadata</span><span class="p">:</span>
+<a id="__codelineno-4-61" name="__codelineno-4-61" href="#__codelineno-4-61"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">mini-infer-hpa</span>
+<a id="__codelineno-4-62" name="__codelineno-4-62" href="#__codelineno-4-62"></a><span class="nt">spec</span><span class="p">:</span>
+<a id="__codelineno-4-63" name="__codelineno-4-63" href="#__codelineno-4-63"></a><span class="w">  </span><span class="nt">scaleTargetRef</span><span class="p">:</span>
+<a id="__codelineno-4-64" name="__codelineno-4-64" href="#__codelineno-4-64"></a><span class="w">    </span><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">apps/v1</span>
+<a id="__codelineno-4-65" name="__codelineno-4-65" href="#__codelineno-4-65"></a><span class="w">    </span><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Deployment</span>
+<a id="__codelineno-4-66" name="__codelineno-4-66" href="#__codelineno-4-66"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">mini-infer-worker</span>
+<a id="__codelineno-4-67" name="__codelineno-4-67" href="#__codelineno-4-67"></a><span class="w">  </span><span class="nt">minReplicas</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
+<a id="__codelineno-4-68" name="__codelineno-4-68" href="#__codelineno-4-68"></a><span class="w">  </span><span class="nt">maxReplicas</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">10</span>
+<a id="__codelineno-4-69" name="__codelineno-4-69" href="#__codelineno-4-69"></a><span class="w">  </span><span class="nt">metrics</span><span class="p">:</span>
+<a id="__codelineno-4-70" name="__codelineno-4-70" href="#__codelineno-4-70"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Pods</span>
+<a id="__codelineno-4-71" name="__codelineno-4-71" href="#__codelineno-4-71"></a><span class="w">      </span><span class="nt">pods</span><span class="p">:</span>
+<a id="__codelineno-4-72" name="__codelineno-4-72" href="#__codelineno-4-72"></a><span class="w">        </span><span class="nt">metric</span><span class="p">:</span>
+<a id="__codelineno-4-73" name="__codelineno-4-73" href="#__codelineno-4-73"></a><span class="w">          </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">mini_infer_queued_requests</span>
+<a id="__codelineno-4-74" name="__codelineno-4-74" href="#__codelineno-4-74"></a><span class="w">        </span><span class="nt">target</span><span class="p">:</span>
+<a id="__codelineno-4-75" name="__codelineno-4-75" href="#__codelineno-4-75"></a><span class="w">          </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">AverageValue</span>
+<a id="__codelineno-4-76" name="__codelineno-4-76" href="#__codelineno-4-76"></a><span class="w">          </span><span class="nt">averageValue</span><span class="p">:</span><span class="w"> </span><span class="s">"4"</span>
+</code></pre></div>
+</details>
+<h2 id="11-interview-corner" class="ti-num"><span class="ti-secnum">11.</span>Interview Corner<a class="headerlink" href="#11-interview-corner" title="Permanent link">&para;</a></h2>
+<ol>
+<li>
+<p><strong>Why must LLM inference pods configure a <code>startupProbe</code> separate from <code>livenessProbe</code>, and what metric should drive autoscaling?</strong> <em>(know deeply)</em></p>
+<ul>
+<li><strong>Strong answer:</strong> Loading multi-GB weights and capturing CUDA graphs takes 30–180 seconds; without a <code>startupProbe</code>, <code>livenessProbe</code> kills pods in <code>CrashLoopBackOff</code>. Autoscaling must watch <strong>waiting queue depth</strong> (<code>num_requests_waiting</code>) or <strong>KV cache utilization</strong>—never host CPU %, which stays low while GPUs saturate.</li>
+<li><strong>Likely follow-up:</strong> <em>Why scale down slowly?</em> (To avoid flapping and throwing away warm prefix caches + paying repeated cold starts.)</li>
+</ul>
+</li>
+<li>
+<p><strong>How do you do zero-downtime rolling deployments for long-lived streaming LLM pods?</strong> <em>(working knowledge)</em></p>
+<ul>
+<li><strong>Strong answer:</strong> Fail <code>readinessProbe</code> (plus a short <code>preStop</code> delay) so routers stop sending new requests, wait for in-flight SSE streams to drain up to <code>terminationGracePeriodSeconds</code>, and pin mid-stream failover to matching <code>model_version</code> pods.</li>
+<li><strong>Likely follow-up:</strong> <em>What if a stream takes longer than <code>terminationGracePeriodSeconds</code>?</em> (Either increase the grace period to exceed max generation time, or rely on resumable client-side/router continuation.)</li>
+</ul>
+</li>
+<li>
+<p><strong>Why should you NOT bake a 70B model into a Docker image?</strong> <em>(working knowledge)</em></p>
+<ul>
+<li><strong>Strong answer:</strong> Pulling and unpacking a 140 GB Docker layer takes many minutes, wastes container registry bandwidth, and forces re-pulling weights on every tiny Python code fix. Mount weights from fast local NVMe or stream them from object storage instead.</li>
+<li><strong>Likely follow-up:</strong> <em>How do you keep weights fast across pod restarts on the same GPU node?</em> (Node-local NVMe hostPath/PVC cache.)</li>
+</ul>
+</li>
+<li>
+<p><strong>Why does a standard Kubernetes <code>ClusterIP</code> Service break gRPC load balancing and cache-aware routing?</strong> <em>(working knowledge)</em></p>
+<ul>
+<li><strong>Strong answer:</strong> <code>ClusterIP</code> uses L4 iptables/IPVS rules, which pin multiplexed HTTP/2 gRPC connections to a single pod and hide individual Pod IPs from the cache-aware router. Use a Headless Service (<code>clusterIP: None</code>) or <code>EndpointSlice</code> discovery so the router connects directly to each worker pod.</li>
+<li><strong>Likely follow-up:</strong> <em>How does the router know when a new autoscaled pod becomes ready?</em> (<code>EndpointSlice</code> watch updates the worker list automatically in milliseconds.)</li>
+</ul>
+</li>
+<li>
+<p><strong>What is KEDA in Kubernetes?</strong> <em>(just recognise)</em></p>
+<ul>
+<li><strong>Strong answer:</strong> Kubernetes Event-driven Autoscaling—an operator that lets Kubernetes HPAs scale cleanly on external/Prometheus metrics like <code>mini_infer_queued_requests</code> and even scale to zero during idle periods.</li>
+<li><strong>Likely follow-up:</strong> <em>When should you NOT scale GPU pods to zero?</em> (Interactive latency-sensitive APIs where a 60-second cold start breaks TTFT SLOs.)</li>
+</ul>
+</li>
+</ol>
+<h2 id="12-recap" class="ti-num"><span class="ti-secnum">12.</span>Recap<a class="headerlink" href="#12-recap" title="Permanent link">&para;</a></h2>
+<p><strong>Key points</strong></p>
+<ul>
+<li>Always configure <code>startupProbe</code> for slow model loads, <code>readinessProbe</code> for traffic gating, and <code>terminationGracePeriodSeconds</code> for graceful SSE draining.</li>
+<li>Autoscale LLM workers on queue depth or KV cache utilization—never host CPU %.</li>
+<li>Use Headless Services / <code>EndpointSlice</code> discovery so your cache-aware gRPC router talks directly to each worker pod.</li>
+</ul>
+<p><strong>Self-check</strong></p>
+<ul>
+<li>Why did <code>deploy/k8s/mini-infer.yaml</code> set <code>startupProbe.failureThreshold: 30</code> with <code>periodSeconds: 5</code>?</li>
+<li>Why is asymmetric autoscaling (fast scale-up, slow scale-down) critical for LLM clusters?</li>
+</ul>
+<p><strong>Further reading</strong></p>
+<ol>
+<li><a href="https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/">Kubernetes Official Docs: Configure Liveness, Readiness and Startup Probes</a> — probe semantics.</li>
+<li><a href="https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/">Kubernetes Official Docs: Horizontal Pod Autoscaling</a> — <code>autoscaling/v2</code> custom pod metrics.</li>
+<li><a href="https://www.baseten.co/inference-engineering/book/">Inference Engineering</a> (Philip Kiely, Baseten Books, 2026) — Chapter 7 (Production).</li>
+</ol>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../post18/" class="md-footer__link md-footer__link--prev" aria-label="Previous: 18. Parallelism &amp; Disaggregation">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                18. Parallelism & Disaggregation
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <div class="ti-footpos">Post 19 of 20</div><a href="../post20/" class="md-footer__link md-footer__link--next" aria-label="Next: 20. Final System Design &amp; Interview">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                20. Final System Design & Interview
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.instant", "navigation.sections", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.tabs.link"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../javascripts/mathjax.js"></script>
+      
+        <script src="https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js"></script>
+      
+    
+  </body>
+</html>

@@ -1,0 +1,2113 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="A 20-post hands-on course: build, explain, and debug a distributed LLM inference engine.">
+      
+      
+      
+        <link rel="canonical" href="https://tiny-infer.github.io/post16/">
+      
+      
+        <link rel="prev" href="../post15/">
+      
+      
+        <link rel="next" href="../post17/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>16. Triton & FlashAttention - tiny-infer</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Source+Serif+4:300,300i,400,400i,700,700i%7CRed+Hat+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Source Serif 4";--md-code-font:"Red Hat Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../stylesheets/tiny-infer.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  <!-- Keep this study guide out of search engines; it is shared by link only. -->
+  <meta name="robots" content="noindex, nofollow">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#post-16-triton-and-the-idea-behind-flashattention" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="tiny-infer" class="md-header__button md-logo" aria-label="tiny-infer" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 19v-3h8v3zm-4.5-6L2.47 7h4.24l4.96 4.95c.58.59.58 1.55 0 2.12L6.74 19H2.5z"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            tiny-infer
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              16. Triton & FlashAttention
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <div class="ti-runhead" aria-hidden="true">Post 16 of 20  ·  Phase 4: GPUs &amp; Scale-Out</div><form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="tiny-infer" class="md-nav__button md-logo" aria-label="tiny-infer" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 19v-3h8v3zm-4.5-6L2.47 7h4.24l4.96 4.95c.58.59.58 1.55 0 2.12L6.74 19H2.5z"/></svg>
+
+    </a>
+    tiny-infer
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Home
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Setup (Windows, macOS, Linux)
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../labs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      How the Labs Work
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Phase 1: How One Request Works
+    
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    
+      Phase 1: How One Request Works
+    
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post01/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">1.</span>Request Lifecycle
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post02/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">2.</span>Inference by Hand
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post03/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">3.</span>Prefill, Decode & KV Cache
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Phase 2: Single-Node Engine
+    
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    
+      Phase 2: Single-Node Engine
+    
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post04/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">4.</span>HTTP, Async & Streaming
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post05/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">5.</span>Processes, Threads & GIL
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post06/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">6.</span>Queues & Continuous Batching
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post07/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">7.</span>Scheduling & Preemption
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post08/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">8.</span>PagedAttention & Prefix Cache
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post09/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">9.</span>Measuring & Prometheus
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Phase 3: Distributed Serving
+    
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    
+      Phase 3: Distributed Serving
+    
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post10/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">10.</span>Sockets, RPC & gRPC
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post11/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">11.</span>Multi-Worker & Cache Routing
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post12/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">12.</span>Failures & Stream Recovery
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post13/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">13.</span>Replication & Consistency
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Phase 4: GPUs & Scale-Out
+    
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    
+      Phase 4: GPUs & Scale-Out
+    
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post14/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">14.</span>GPU Architecture & Roofline
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post15/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">15.</span>CUDA from Zero
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">16.</span>Triton & FlashAttention
+    
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">16.</span>Triton & FlashAttention
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-the-problem" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">1.</span>The Problem
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-intuition" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">2.</span>Intuition
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-how-it-really-works" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">3.</span>How It Really Works
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-math-where-it-matters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">4.</span>Math Where It Matters
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">5.</span>Code
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-trade-offs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">6.</span>Trade-offs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-how-real-systems-do-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">7.</span>How Real Systems Do It
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-break-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">8.</span>Break It
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-exercises" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">9.</span>Exercises
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="9.Exercises">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#easy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Easy
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#medium" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Medium
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#hard" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hard
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#challenge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Challenge
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-add-to-mini-infer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">10.</span>Add to mini-infer
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="10.Add to mini-infer">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#full-source-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Full source code
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11-interview-corner" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">11.</span>Interview Corner
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#12-recap" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">12.</span>Recap
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post17/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">17.</span>Quantization & Speculative Decoding
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post18/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">18.</span>Parallelism & Disaggregation
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Phase 5: Production & Interviews
+    
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    
+      Phase 5: Production & Interviews
+    
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post19/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">19.</span>Docker, Kubernetes & Autoscaling
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post20/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">20.</span>Final System Design & Interview
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-the-problem" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">1.</span>The Problem
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-intuition" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">2.</span>Intuition
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-how-it-really-works" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">3.</span>How It Really Works
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-math-where-it-matters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">4.</span>Math Where It Matters
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">5.</span>Code
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-trade-offs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">6.</span>Trade-offs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-how-real-systems-do-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">7.</span>How Real Systems Do It
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-break-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">8.</span>Break It
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-exercises" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">9.</span>Exercises
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="9.Exercises">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#easy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Easy
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#medium" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Medium
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#hard" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hard
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#challenge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Challenge
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-add-to-mini-infer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">10.</span>Add to mini-infer
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="10.Add to mini-infer">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#full-source-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Full source code
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11-interview-corner" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">11.</span>Interview Corner
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#12-recap" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">12.</span>Recap
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="post-16-triton-and-the-idea-behind-flashattention"><span class="ti-sr">Post 16: </span>Triton and the Idea Behind FlashAttention<a class="headerlink" href="#post-16-triton-and-the-idea-behind-flashattention" title="Permanent link">&para;</a></h1><p class="ti-meta"><span class="ti-pos">Post 16 of 20  ·  Phase 4: GPUs &amp; Scale-Out</span><span>Lab 16 · hands-on version coming</span><span>about 12 min read</span></p>
+<h2 id="1-the-problem" class="ti-num"><span class="ti-secnum">1.</span>The Problem<a class="headerlink" href="#1-the-problem" title="Permanent link">&para;</a></h2>
+<p>Look back at our <code>causal_self_attention</code> function from Post 2:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">scores</span> <span class="o">=</span> <span class="p">(</span><span class="n">q</span> <span class="o">@</span> <span class="n">k</span><span class="o">.</span><span class="n">T</span><span class="p">)</span> <span class="o">/</span> <span class="n">sqrt</span><span class="p">(</span><span class="n">d_head</span><span class="p">)</span>   <span class="c1"># Materializes an (S x S) matrix in HBM!</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">attn</span> <span class="o">=</span> <span class="n">softmax</span><span class="p">(</span><span class="n">scores</span><span class="p">)</span>              <span class="c1"># Reads (S x S) from HBM, writes (S x S) back!</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="n">out</span> <span class="o">=</span> <span class="n">attn</span> <span class="o">@</span> <span class="n">v</span>                      <span class="c1"># Reads (S x S) from HBM again!</span>
+</code></pre></div>
+<p>For a 16,384-token prompt with 32 attention heads in FP16, that intermediate <code>scores</code> matrix alone takes:
+$<span class="arithmatex">\(32 \times 16{,}384 \times 16{,}384 \times 2\text{ bytes} = \mathbf{17.18\text{ GB of HBM}}\)</span>$
+just for <strong>one layer</strong>—causing an instant OOM crash and wasting gigabytes of HBM bandwidth!</p>
+<p>Two breakthroughs solve this: <strong>OpenAI Triton</strong> (a Python-like GPU language where you program at the <em>block</em> level instead of wrangling individual CUDA threads and bank conflicts) and <strong>FlashAttention</strong> (<a href="https://arxiv.org/abs/2205.14135">Dao et al., 2022</a>), which computes <strong>exact</strong> attention in SRAM tiles so the <span class="arithmatex">\(S \times S\)</span> attention matrix <em>never</em> touches HBM!</p>
+<h2 id="2-intuition" class="ti-num"><span class="ti-secnum">2.</span>Intuition<a class="headerlink" href="#2-intuition" title="Permanent link">&para;</a></h2>
+<p>How can you compute <span class="arithmatex">\(\text{softmax}\)</span> over a row of 16,384 numbers without ever storing all 16,384 numbers in memory at once?</p>
+<p>Think of computing a weighted average of test scores across 16 classrooms (<strong>tiles</strong>), walking into one classroom at a time with only a tiny pocket notebook (SRAM):</p>
+<ul>
+<li><strong>Naive softmax:</strong> Write down all 16,384 scores on a massive chalkboard (HBM), scan the whole board to find the maximum score, scan again to compute the denominator, then scan a third time to weight the values.</li>
+<li><strong>Online softmax (FlashAttention):</strong> Walk into Classroom 1, record the running maximum <span class="arithmatex">\(m_1\)</span>, running denominator <span class="arithmatex">\(\ell_1\)</span>, and running weighted sum <span class="arithmatex">\(O_1\)</span> in your pocket notebook. Walk into Classroom 2: if you see a higher maximum <span class="arithmatex">\(m_2 &gt; m_1\)</span>, rescale your old running totals by <span class="arithmatex">\(e^{m_1 - m_2}\)</span> on the fly and add Classroom 2's contribution! When you leave Classroom 16, divide <span class="arithmatex">\(O_{16}\)</span> by <span class="arithmatex">\(\ell_{16}\)</span>. You get the <strong>mathematically exact same answer</strong>—and you never needed a chalkboard!</li>
+</ul>
+<p><strong>Where this analogy stops being true:</strong></p>
+<ul>
+<li><strong>Exact up to floating-point rounding.</strong> Because floating-point addition is not strictly associative, FlashAttention matches standard attention to ~<code>1e-3</code> in FP16 and ~<code>1e-5</code> in FP32, not bit-for-bit identically—yet mathematically it is 100% exact (zero approximation!).</li>
+</ul>
+<h2 id="3-how-it-really-works" class="ti-num"><span class="ti-secnum">3.</span>How It Really Works<a class="headerlink" href="#3-how-it-really-works" title="Permanent link">&para;</a></h2>
+<pre class="mermaid"><code>flowchart TD
+    Q["Load 1 Q tile [Br x d] from HBM -&gt; SRAM"] --&gt; Loop["Loop over K, V tiles j = 0 .. S/Bc - 1"]
+    Loop --&gt; KV["Load K_j [Bc x d], V_j [Bc x d] from HBM -&gt; SRAM"]
+    KV --&gt; S["Compute S_ij = Q_i @ K_j^T in SRAM (never written to HBM!)"]
+    S --&gt; U["Update running max m_new, running sum l_new, and rescaled output O_i in SRAM"]
+    U --&gt;|"More K,V tiles"| Loop
+    U --&gt;|"All tiles done"| W["Normalize O_i / l_new and write final O_i [Br x d] to HBM"]</code></pre>
+<p>Why <strong>OpenAI Triton</strong> makes writing kernels like fused softmax and FlashAttention dramatically easier than raw CUDA C++:</p>
+<ul>
+<li>In CUDA C++, you write code for <strong>1 scalar thread</strong> (<code>threadIdx.x</code>) and manually manage shared-memory loads, coalescing, and bank conflicts.</li>
+<li>In Triton (<code>@triton.jit</code>), you write code for <strong>1 entire block/program</strong> (<code>pid = tl.program_id(0)</code>), operating on vector tiles (<code>tl.arange(0, BLOCK_SIZE)</code>, <code>tl.load</code>, <code>tl.max</code>, <code>tl.exp</code>, <code>tl.dot</code>). The Triton compiler automatically handles memory coalescing, shared-memory layout, and bank-conflict avoidance!</li>
+</ul>
+<h2 id="4-math-where-it-matters" class="ti-num"><span class="ti-secnum">4.</span>Math Where It Matters<a class="headerlink" href="#4-math-where-it-matters" title="Permanent link">&para;</a></h2>
+<p><strong>Online Softmax rescaling equations (the mathematical core of FlashAttention):</strong></p>
+<p>Suppose after processing previous tiles, a row has running maximum <span class="arithmatex">\(m_{\text{old}}\)</span>, running exponential sum <span class="arithmatex">\(\ell_{\text{old}}\)</span>, and unnormalized output accumulator <span class="arithmatex">\(O_{\text{old}}\)</span>. When a new tile of scores <span class="arithmatex">\(S_{\text{tile}}\)</span> arrives:</p>
+<ol>
+<li>
+<p>New running maximum:</p>
+<div class="arithmatex">\[m_{\text{new}} = \max\!\left(m_{\text{old}}, \max(S_{\text{tile}})\right)\]</div>
+</li>
+<li>
+<p>Rescaling factor for old state:</p>
+<div class="arithmatex">\[\alpha = \exp(m_{\text{old}} - m_{\text{new}})\]</div>
+</li>
+<li>
+<p>Tile exponentials under the new max:</p>
+<div class="arithmatex">\[P_{\text{tile}} = \exp(S_{\text{tile}} - m_{\text{new}})\]</div>
+</li>
+<li>
+<p>Updated denominator and output accumulator:</p>
+<div class="arithmatex">\[\ell_{\text{new}} = \alpha \cdot \ell_{\text{old}} + \sum P_{\text{tile}}\]</div>
+<div class="arithmatex">\[O_{\text{new}} = \alpha \cdot O_{\text{old}} + P_{\text{tile}} V_{\text{tile}}\]</div>
+</li>
+</ol>
+<p>After the final tile, <span class="arithmatex">\(O_{\text{final}} = O_{\text{new}} / \ell_{\text{new}}\)</span>.</p>
+<p><strong>Worked example (2 tiles of length 2):</strong></p>
+<p>Scores <span class="arithmatex">\(S = [1.0, 3.0 \mid 2.0, 4.0]\)</span>, values <span class="arithmatex">\(V = [10, 20 \mid 30, 40]\)</span>:</p>
+<ul>
+<li><strong>Tile 1 (<code>[1.0, 3.0]</code>):</strong> <span class="arithmatex">\(m_1 = 3.0\)</span>, <span class="arithmatex">\(P_1 = [e^{-2}, e^0] = [0.1353, 1.0]\)</span>, <span class="arithmatex">\(\ell_1 = 1.1353\)</span>, <span class="arithmatex">\(O_1 = 0.1353(10) + 1.0(20) = 21.353\)</span>.</li>
+<li><strong>Tile 2 (<code>[2.0, 4.0]</code>):</strong> <span class="arithmatex">\(m_2 = \max(3.0, 4.0) = 4.0\)</span>, <span class="arithmatex">\(\alpha = e^{3 - 4} = 0.3679\)</span>.<ul>
+<li><span class="arithmatex">\(P_2 = [e^{-2}, e^0] = [0.1353, 1.0]\)</span>.</li>
+<li><span class="arithmatex">\(\ell_2 = 0.3679(1.1353) + 1.1353 = 1.5530\)</span>.</li>
+<li><span class="arithmatex">\(O_2 = 0.3679(21.353) + 0.1353(30) + 1.0(40) = 7.855 + 4.060 + 40.0 = 51.915\)</span>.</li>
+</ul>
+</li>
+<li><strong>Final output:</strong> <span class="arithmatex">\(51.915 / 1.5530 = \mathbf{33.43}\)</span>—exact match to full 4-element softmax!</li>
+</ul>
+<p><strong>Memory complexity win:</strong> Standard attention uses <span class="arithmatex">\(O(S^2)\)</span> HBM; FlashAttention uses <strong><span class="arithmatex">\(O(S)\)</span> HBM</strong> (zero <span class="arithmatex">\(S \times S\)</span> matrix!).</p>
+<h2 id="5-code" class="ti-num"><span class="ti-secnum">5.</span>Code<a class="headerlink" href="#5-code" title="Permanent link">&para;</a></h2>
+<p>Look at our OpenAI Triton fused softmax kernel in <code>notebooks/16_triton_flashattn.ipynb</code> (following <a href="https://triton-lang.org/main/getting-started/tutorials/02-fused-softmax.html">Triton Tutorial 02</a>; <strong>GPU execution: not tested in this CPU-only sandbox</strong>):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span><span class="o">,</span><span class="w"> </span><span class="nn">triton</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="kn">import</span><span class="w"> </span><span class="nn">triton.language</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">tl</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="nd">@triton</span><span class="o">.</span><span class="n">jit</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="k">def</span><span class="w"> </span><span class="nf">fused_softmax_kernel</span><span class="p">(</span><span class="n">out_ptr</span><span class="p">,</span> <span class="n">in_ptr</span><span class="p">,</span> <span class="n">in_row_stride</span><span class="p">,</span> <span class="n">out_row_stride</span><span class="p">,</span> <span class="n">n_cols</span><span class="p">,</span> <span class="n">BLOCK_SIZE</span><span class="p">:</span> <span class="n">tl</span><span class="o">.</span><span class="n">constexpr</span><span class="p">):</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>    <span class="n">row_idx</span> <span class="o">=</span> <span class="n">tl</span><span class="o">.</span><span class="n">program_id</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>    <span class="n">col_offsets</span> <span class="o">=</span> <span class="n">tl</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">BLOCK_SIZE</span><span class="p">)</span>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>    <span class="n">mask</span> <span class="o">=</span> <span class="n">col_offsets</span> <span class="o">&lt;</span> <span class="n">n_cols</span>
+<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>    <span class="n">row</span> <span class="o">=</span> <span class="n">tl</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">in_ptr</span> <span class="o">+</span> <span class="n">row_idx</span> <span class="o">*</span> <span class="n">in_row_stride</span> <span class="o">+</span> <span class="n">col_offsets</span><span class="p">,</span> <span class="n">mask</span><span class="o">=</span><span class="n">mask</span><span class="p">,</span> <span class="n">other</span><span class="o">=-</span><span class="nb">float</span><span class="p">(</span><span class="s2">"inf"</span><span class="p">))</span>
+<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a>    <span class="n">row_minus_max</span> <span class="o">=</span> <span class="n">row</span> <span class="o">-</span> <span class="n">tl</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">row</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a>    <span class="n">num</span> <span class="o">=</span> <span class="n">tl</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="n">row_minus_max</span><span class="p">)</span>
+<a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a>    <span class="n">out</span> <span class="o">=</span> <span class="n">num</span> <span class="o">/</span> <span class="n">tl</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">num</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+<a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a>    <span class="n">tl</span><span class="o">.</span><span class="n">store</span><span class="p">(</span><span class="n">out_ptr</span> <span class="o">+</span> <span class="n">row_idx</span> <span class="o">*</span> <span class="n">out_row_stride</span> <span class="o">+</span> <span class="n">col_offsets</span><span class="p">,</span> <span class="n">out</span><span class="p">,</span> <span class="n">mask</span><span class="o">=</span><span class="n">mask</span><span class="p">)</span>
+</code></pre></div>
+<p><strong>Why this is ~3x–4x faster than naive PyTorch softmax:</strong> Naive PyTorch launches separate kernels for <code>max</code>, <code>sub</code>, <code>exp</code>, <code>sum</code>, and <code>div</code>—reading and writing the entire matrix from HBM <strong>5+ times</strong>. Triton's <code>fused_softmax_kernel</code> loads each row from HBM <strong>once</strong>, does all 5 operations in SRAM/registers, and writes the result back <strong>once</strong>! The notebook's last cell times all three versions, so check this claim on a real T4 instead of trusting it.</p>
+<h2 id="6-trade-offs" class="ti-num"><span class="ti-secnum">6.</span>Trade-offs<a class="headerlink" href="#6-trade-offs" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Tool</th>
+<th style="text-align: left;">What you gain</th>
+<th style="text-align: left;">What you pay</th>
+<th style="text-align: left;">When not to use it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">OpenAI Triton</td>
+<td style="text-align: left;">Python syntax, automatic coalescing &amp; SRAM layout, 5x less code than CUDA</td>
+<td style="text-align: left;">Slightly behind hand-tuned CUTLASS/FlashAttention-3 on bleeding-edge Hopper/Blackwell async instructions</td>
+<td style="text-align: left;">Ultra-specialized Hopper TMA/WGMMA kernels where last 10% TFLOP/s matters</td>
+</tr>
+<tr>
+<td style="text-align: left;">FlashAttention</td>
+<td style="text-align: left;"><span class="arithmatex">\(O(S)\)</span> memory (enables 128K+ context!), 2x–4x faster wall-clock</td>
+<td style="text-align: left;">Complex tiling &amp; online-softmax rescaling; slightly more FLOPs during backward pass (recomputation)</td>
+<td style="text-align: left;">Never skip it for Transformer attention!</td>
+</tr>
+</tbody>
+</table>
+<h2 id="7-how-real-systems-do-it" class="ti-num"><span class="ti-secnum">7.</span>How Real Systems Do It<a class="headerlink" href="#7-how-real-systems-do-it" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>vLLM &amp; SGLang:</strong> Use FlashAttention / FlashInfer for attention and OpenAI Triton kernels extensively for fused PagedAttention, FP8/INT8 dequantization, RMSNorm, and MoE (Mixture-of-Experts) routing kernels (notice <code>vllm</code>'s docs explicitly list FlashAttention, FlashInfer, and Triton kernels).</li>
+<li><strong><code>torch.compile</code> (TorchInductor):</strong> Compiles standard PyTorch models directly into generated Triton kernels automatically.</li>
+</ul>
+<h2 id="8-break-it" class="ti-num"><span class="ti-secnum">8.</span>Break It<a class="headerlink" href="#8-break-it" title="Permanent link">&para;</a></h2>
+<p><strong>Bug:</strong> In <code>fused_softmax_kernel</code>, change <code>other=-float("inf")</code> in <code>tl.load(..., mask=mask, other=-float("inf"))</code> to <code>other=0.0</code> when <code>n_cols = 1000</code> and <code>BLOCK_SIZE = 1024</code>!</p>
+<p><strong>What happens:</strong> The 24 padded out-of-bounds slots get loaded as <code>0.0</code> instead of <code>-inf</code>. Because <span class="arithmatex">\(e^0 = 1.0\)</span>, those 24 phantom slots add <code>+24.0</code> to <code>tl.sum(num)</code>—silently shrinking every real probability in the row so the valid elements no longer sum to <code>1.0</code>!</p>
+<p><strong>Fix:</strong> Always pad masked-out softmax inputs with <code>-float("inf")</code> so <span class="arithmatex">\(e^{-\infty} = 0.0\)</span> contributes zero to both <code>tl.max</code> and <code>tl.sum</code>.</p>
+<h2 id="9-exercises" class="ti-num"><span class="ti-secnum">9.</span>Exercises<a class="headerlink" href="#9-exercises" title="Permanent link">&para;</a></h2>
+<h3 id="easy">Easy<a class="headerlink" href="#easy" title="Permanent link">&para;</a></h3>
+<p><strong>1. <em>(Conceptual)</em> How does OpenAI Triton differ from NVIDIA Triton Inference Server?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>One is a GPU kernel programming language; the other is a model-serving server!</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p><strong>OpenAI Triton</strong> is a Python-based language and compiler for writing custom GPU kernels (an alternative to CUDA C++). <strong>NVIDIA Triton Inference Server</strong> is a production HTTP/gRPC model-serving server (an alternative to vLLM/TorchServe). Despite sharing a name, they are completely different projects.</p>
+</details>
+<p><strong>2. <em>(Calculation)</em> For a 32-head model with sequence length <span class="arithmatex">\(S = 8{,}192\)</span> in FP16 (<span class="arithmatex">\(2\)</span> bytes), how many GB of HBM does standard attention's intermediate <code>scores</code> matrix (<code>[32, S, S]</code>) require for a single layer?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Compute <span class="arithmatex">\(32 \times 8192^2 \times 2\)</span> bytes.</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p><span class="arithmatex">\(32 \times 67{,}108{,}864 \times 2 = 4{,}294{,}967{,}296\text{ bytes} = \mathbf{4.0\text{ GiB}}\)</span>—just for <em>one</em> intermediate matrix in <em>one</em> layer! FlashAttention reduces this to ~0 bytes in HBM.</p>
+</details>
+<p><strong>3. <em>(Prediction)</em> Why does <code>fused_softmax_kernel</code> set <code>BLOCK_SIZE = triton.next_power_of_2(n_cols)</code>?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Triton's <code>tl.arange(0, BLOCK_SIZE)</code> requires a power-of-2 compile-time constant!</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p>Triton requires tile dimensions to be compile-time powers of 2 (<code>tl.constexpr</code>) so parallel warp reductions (<code>tl.max</code>, <code>tl.sum</code>) compile to clean log-tree butterfly instructions. The <code>mask = col_offsets &lt; n_cols</code> safely ignores padded lanes.</p>
+</details>
+<h3 id="medium">Medium<a class="headerlink" href="#medium" title="Permanent link">&para;</a></h3>
+<p><strong>4. <em>(Calculation)</em> Naive softmax reads/writes an <span class="arithmatex">\(M \times N\)</span> FP32 matrix across 4 separate HBM passes (approx. <span class="arithmatex">\(8 M N\)</span> floats moved), while <code>fused_softmax_kernel</code> reads once and writes once (<span class="arithmatex">\(2 M N\)</span> floats moved). What is the theoretical memory-bandwidth speedup of fusion?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Divide naive HBM traffic by fused HBM traffic.</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p><span class="arithmatex">\(8 M N / 2 M N = \mathbf{4\times}\)</span> theoretical speedup on memory-bound rows!</p>
+</details>
+<p><strong>5. <em>(Conceptual)</em> Does FlashAttention reduce the total number of <strong>FLOPs</strong> in forward-pass attention, or the number of <strong>HBM memory accesses</strong>?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Does FlashAttention still compute every <span class="arithmatex">\(q_i \cdot k_j\)</span> dot product?</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p>FlashAttention performs the exact same <span class="arithmatex">\(O(S^2 d)\)</span> <strong>FLOPs</strong> (actually slightly <em>more</em> because of online-softmax rescaling), yet runs 2x–4x faster because standard attention is bottlenecked by <span class="arithmatex">\(O(S^2)\)</span> <strong>HBM reads/writes</strong>, which FlashAttention cuts to <span class="arithmatex">\(O(S^2 d^2 / M_{\text{SRAM}})\)</span>!</p>
+</details>
+<p><strong>6. <em>(Debugging)</em> What happens in <code>fused_softmax_kernel</code> if <code>n_cols = 100,000</code> (bigger than one SM's SRAM)?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Can a 100,000-element FP32 row (400 KB) fit inside 100 KB of SRAM?</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p>It overflows SRAM/registers and either fails to compile or spills heavily to slow local memory! For rows larger than SRAM, you loop across the row in fixed-size tiles (e.g., <code>BLOCK_SIZE = 1024</code>) using the <strong>online softmax</strong> algorithm from Section 4.</p>
+</details>
+<h3 id="hard">Hard<a class="headerlink" href="#hard" title="Permanent link">&para;</a></h3>
+<p><strong>7. <em>(Design)</em> In FlashAttention with causal masking (<span class="arithmatex">\(j &gt; i\)</span>), roughly half of the <span class="arithmatex">\((Q_i, K_j)\)</span> tile pairs lie strictly above the main diagonal. How does FlashAttention exploit causal masking to run nearly 2x faster?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>If the <em>entire</em> <span class="arithmatex">\(K_j\)</span> tile has positions strictly greater than the largest position in <span class="arithmatex">\(Q_i\)</span>, do you even need to load <span class="arithmatex">\(K_j\)</span> or <span class="arithmatex">\(V_j\)</span>?</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p><strong>Skip the upper-triangular tiles completely!</strong> For any tile where <span class="arithmatex">\(\min(\text{col}) &gt; \max(\text{row})\)</span>, FlashAttention skips loading <span class="arithmatex">\(K_j, V_j\)</span> and skips the matmul entirely—only applying elementwise causal masking on the diagonal tiles! That cuts both FLOPs and HBM reads almost in half.</p>
+</details>
+<p><strong>8. <em>(Calculation)</em> In the online softmax worked example (Section 4), verify what happens if Tile 2's max is <em>smaller</em> than Tile 1's max (say Tile 2 is <code>[0.0, 1.0]</code> while <span class="arithmatex">\(m_1 = 3.0\)</span>). What is <span class="arithmatex">\(\alpha\)</span>, and do we rescale <span class="arithmatex">\(O_1\)</span>?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Compute <span class="arithmatex">\(m_{\text{new}} = \max(3.0, 1.0)\)</span>.</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p><span class="arithmatex">\(m_{\text{new}} = 3.0\)</span>, so <span class="arithmatex">\(\alpha = e^{3.0 - 3.0} = \mathbf{1.0}\)</span>! Old state needs no rescaling, and Tile 2's exponentials are computed directly as <span class="arithmatex">\(\exp(S_{\text{tile}} - 3.0)\)</span>.</p>
+</details>
+<h3 id="challenge">Challenge<a class="headerlink" href="#challenge" title="Permanent link">&para;</a></h3>
+<p><strong>9. <em>(System Design)</em> During <strong>decode</strong> (query length <span class="arithmatex">\(T = 1\)</span>, KV cache length <span class="arithmatex">\(S = 32{,}768\)</span>), standard FlashAttention parallelizes over query tiles—which means only <strong>1 thread block per head</strong> runs! On an H100 with 132 SMs and an 8-KV-head model (GQA), 8 thread blocks leave 94% of the GPU completely idle! How does <strong>FlashDecoding</strong> fix this?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>What other dimension besides query length <span class="arithmatex">\(T = 1\)</span> is huge (<span class="arithmatex">\(S = 32{,}768\)</span>) and can be split across SMs?</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p><strong>Split-K parallelism (FlashDecoding):</strong> Split the 32,768-token KV cache along the sequence dimension <span class="arithmatex">\(S\)</span> into say 16–32 chunks, launching 16–32 parallel thread blocks per head across all 132 SMs! Each chunk computes its local partial attention output <span class="arithmatex">\((O_c, m_c, \ell_c)\)</span> independently, and a tiny final reduction kernel combines those 16–32 partial outputs using the exact same online-softmax rescaling rule.</p>
+</details>
+<h2 id="10-add-to-mini-infer" class="ti-num"><span class="ti-secnum">10.</span>Add to <code>mini-infer</code><a class="headerlink" href="#10-add-to-mini-infer" title="Permanent link">&para;</a></h2>
+<p><strong>Files created:</strong></p>
+<ol>
+<li><code>notebooks/16_triton_flashattn.ipynb</code> — a NumPy online-softmax check that runs anywhere (tested on CPU), then the Triton fused softmax kernel on a Colab T4 timed against a 5-kernel naive softmax and <code>torch.softmax</code> with <code>triton.testing.do_bench</code> (<strong>Triton cells not yet run on a GPU</strong>).</li>
+</ol>
+<h3 id="full-source-code">Full source code<a class="headerlink" href="#full-source-code" title="Permanent link">&para;</a></h3>
+<p>The complete files for this post, pulled from the <code>mini-infer</code> repository each time the site is built, so they always match the tested code. Click a file name to expand it.</p>
+<p><strong>Notebook:</strong> <a href="../notebooks/16_triton_flashattn.ipynb">Download <code>16_triton_flashattn.ipynb</code></a>, then open it in Google Colab or Kaggle (<strong>File -&gt; Upload notebook</strong>).</p>
+<h2 id="11-interview-corner" class="ti-num"><span class="ti-secnum">11.</span>Interview Corner<a class="headerlink" href="#11-interview-corner" title="Permanent link">&para;</a></h2>
+<ol>
+<li>
+<p><strong>Explain how FlashAttention avoids materializing the <span class="arithmatex">\(O(S^2)\)</span> attention matrix in HBM.</strong> <em>(know deeply)</em></p>
+<ul>
+<li><strong>Strong answer:</strong> FlashAttention tiles <span class="arithmatex">\(Q\)</span>, <span class="arithmatex">\(K\)</span>, and <span class="arithmatex">\(V\)</span> into fast on-chip SRAM, computes <span class="arithmatex">\(Q_i K_j^\top\)</span> tile-by-tile, and maintains a running maximum <span class="arithmatex">\(m\)</span>, running denominator <span class="arithmatex">\(\ell\)</span>, and rescaled output accumulator <span class="arithmatex">\(O\)</span> via <strong>online softmax</strong>. The full <span class="arithmatex">\(S \times S\)</span> score matrix never leaves SRAM, reducing HBM memory from <span class="arithmatex">\(O(S^2)\)</span> to <span class="arithmatex">\(O(S)\)</span> and cutting HBM traffic dramatically.</li>
+<li><strong>Likely follow-up:</strong> <em>Is FlashAttention exact or approximate?</em> (100% mathematically exact!)</li>
+</ul>
+</li>
+<li>
+<p><strong>Why is FlashAttention faster even though it performs the same (or slightly more) FLOPs than standard attention?</strong> <em>(know deeply)</em></p>
+<ul>
+<li><strong>Strong answer:</strong> Standard attention is bottlenecked by HBM bandwidth reading and writing the giant <span class="arithmatex">\(S \times S\)</span> attention matrix across multiple kernels. FlashAttention is <strong>IO-aware</strong>: it eliminates those HBM round-trips by fusing matmul + mask + softmax + matmul inside SRAM.</li>
+<li><strong>Likely follow-up:</strong> <em>Why does standard FlashAttention underutilize GPUs during single-token long-context decode?</em> (Only 1 query token per head -&gt; too few thread blocks; solved by FlashDecoding splitting across the KV sequence dimension.)</li>
+</ul>
+</li>
+<li>
+<p><strong>What is OpenAI Triton, and why do AI infrastructure teams love it?</strong> <em>(working knowledge)</em></p>
+<ul>
+<li><strong>Strong answer:</strong> Triton is a Python-based block-level GPU programming language and compiler. Developers express tile-level ops (<code>tl.load</code>, <code>tl.dot</code>, <code>tl.max</code>) while the compiler automates coalescing, SRAM allocation, and warp scheduling—delivering near-CUDA performance in a fraction of the engineering time.</li>
+<li><strong>Likely follow-up:</strong> <em>When would you still drop down to CUDA C++ / CUTLASS?</em> (When you need fine-grained warp-level instructions or newest Hopper/Blackwell hardware features not yet exposed cleanly in Triton.)</li>
+</ul>
+</li>
+<li>
+<p><strong>Why must masked-out elements in a Triton softmax load use <code>other=-float("inf")</code> instead of <code>other=0.0</code>?</strong> <em>(working knowledge)</em></p>
+<ul>
+<li><strong>Strong answer:</strong> Because <span class="arithmatex">\(e^0 = 1\)</span> would pollute both the max (if real logits are negative) and the denominator sum, corrupting the probability distribution. <span class="arithmatex">\(e^{-\infty} = 0\)</span> guarantees padded elements have zero effect.</li>
+<li><strong>Likely follow-up:</strong> <em>What happens if an entire row is <code>-inf</code>?</em> (<code>-inf - (-inf) = NaN</code>!)</li>
+</ul>
+</li>
+<li>
+<p><strong>How does PagedAttention combine with FlashAttention in modern serving engines?</strong> <em>(just recognise)</em></p>
+<ul>
+<li><strong>Strong answer:</strong> Paged FlashAttention / FlashInfer loads each <span class="arithmatex">\(K_j, V_j\)</span> tile by looking up its physical block address in the request's <code>block_table</code> instead of assuming contiguous KV memory—giving you both <span class="arithmatex">\(O(S)\)</span> SRAM-tiled speed and zero-fragmentation paged KV blocks.</li>
+<li><strong>Likely follow-up:</strong> <em>Does that add a pointer lookup per block?</em> (Yes—1 tiny integer lookup per 16-token block, negligible compared to reading 2 MiB of KV data.)</li>
+</ul>
+</li>
+</ol>
+<h2 id="12-recap" class="ti-num"><span class="ti-secnum">12.</span>Recap<a class="headerlink" href="#12-recap" title="Permanent link">&para;</a></h2>
+<p><strong>Key points</strong></p>
+<ul>
+<li>OpenAI Triton lets you write fast block-level fused GPU kernels in Python without manual CUDA thread indexing.</li>
+<li>FlashAttention uses SRAM tiling + online softmax rescaling to compute exact attention in <span class="arithmatex">\(O(S)\)</span> HBM instead of <span class="arithmatex">\(O(S^2)\)</span>.</li>
+<li>FlashDecoding extends this to long-context decode by parallelizing across KV chunks (Split-K).</li>
+</ul>
+<p><strong>Self-check</strong></p>
+<ul>
+<li>Write the online-softmax rescaling factor <span class="arithmatex">\(\alpha = \exp(m_{\text{old}} - m_{\text{new}})\)</span> from memory.</li>
+<li>Why does skipping upper-triangular tiles make causal FlashAttention almost 2x faster?</li>
+</ul>
+<p><strong>Further reading</strong></p>
+<ol>
+<li><a href="https://arxiv.org/abs/2205.14135">FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness (Dao et al., 2022)</a> — original paper.</li>
+<li><a href="https://triton-lang.org/main/getting-started/tutorials/02-fused-softmax.html">OpenAI Triton Tutorial 02: Fused Softmax</a> — official step-by-step Triton kernel tutorial.</li>
+<li><a href="https://triton-lang.org/main/getting-started/tutorials/01-vector-add.html">OpenAI Triton Tutorial 01: Vector Addition</a> — foundational Triton <code>program_id</code> and masking patterns.</li>
+</ol>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../post15/" class="md-footer__link md-footer__link--prev" aria-label="Previous: 15. CUDA from Zero">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                15. CUDA from Zero
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <div class="ti-footpos">Post 16 of 20</div><a href="../post17/" class="md-footer__link md-footer__link--next" aria-label="Next: 17. Quantization &amp; Speculative Decoding">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                17. Quantization & Speculative Decoding
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.instant", "navigation.sections", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.tabs.link"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../javascripts/mathjax.js"></script>
+      
+        <script src="https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js"></script>
+      
+    
+  </body>
+</html>

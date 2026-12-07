@@ -1,0 +1,2238 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="A 20-post hands-on course: build, explain, and debug a distributed LLM inference engine.">
+      
+      
+      
+        <link rel="canonical" href="https://tiny-infer.github.io/post14/">
+      
+      
+        <link rel="prev" href="../post13/">
+      
+      
+        <link rel="next" href="../post15/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>14. GPU Architecture & Roofline - tiny-infer</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Source+Serif+4:300,300i,400,400i,700,700i%7CRed+Hat+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Source Serif 4";--md-code-font:"Red Hat Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../stylesheets/tiny-infer.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  <!-- Keep this study guide out of search engines; it is shared by link only. -->
+  <meta name="robots" content="noindex, nofollow">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#post-14-gpu-architecture-memory-hierarchy-and-the-roofline-model" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="tiny-infer" class="md-header__button md-logo" aria-label="tiny-infer" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 19v-3h8v3zm-4.5-6L2.47 7h4.24l4.96 4.95c.58.59.58 1.55 0 2.12L6.74 19H2.5z"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            tiny-infer
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              14. GPU Architecture & Roofline
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <div class="ti-runhead" aria-hidden="true">Post 14 of 20  ·  Phase 4: GPUs &amp; Scale-Out</div><form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="tiny-infer" class="md-nav__button md-logo" aria-label="tiny-infer" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 19v-3h8v3zm-4.5-6L2.47 7h4.24l4.96 4.95c.58.59.58 1.55 0 2.12L6.74 19H2.5z"/></svg>
+
+    </a>
+    tiny-infer
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Home
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Setup (Windows, macOS, Linux)
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../labs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      How the Labs Work
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Phase 1: How One Request Works
+    
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    
+      Phase 1: How One Request Works
+    
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post01/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">1.</span>Request Lifecycle
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post02/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">2.</span>Inference by Hand
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post03/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">3.</span>Prefill, Decode & KV Cache
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Phase 2: Single-Node Engine
+    
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    
+      Phase 2: Single-Node Engine
+    
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post04/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">4.</span>HTTP, Async & Streaming
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post05/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">5.</span>Processes, Threads & GIL
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post06/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">6.</span>Queues & Continuous Batching
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post07/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">7.</span>Scheduling & Preemption
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post08/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">8.</span>PagedAttention & Prefix Cache
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post09/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">9.</span>Measuring & Prometheus
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Phase 3: Distributed Serving
+    
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    
+      Phase 3: Distributed Serving
+    
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post10/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">10.</span>Sockets, RPC & gRPC
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post11/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">11.</span>Multi-Worker & Cache Routing
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post12/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">12.</span>Failures & Stream Recovery
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post13/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">13.</span>Replication & Consistency
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Phase 4: GPUs & Scale-Out
+    
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    
+      Phase 4: GPUs & Scale-Out
+    
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">14.</span>GPU Architecture & Roofline
+    
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">14.</span>GPU Architecture & Roofline
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-the-problem" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">1.</span>The Problem
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-intuition" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">2.</span>Intuition
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-how-it-really-works" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">3.</span>How It Really Works
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-math-where-it-matters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">4.</span>Math Where It Matters
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">5.</span>Code
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-trade-offs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">6.</span>Trade-offs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-how-real-systems-do-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">7.</span>How Real Systems Do It
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-break-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">8.</span>Break It
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-exercises" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">9.</span>Exercises
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="9.Exercises">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#easy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Easy
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#medium" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Medium
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#hard" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hard
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#challenge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Challenge
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-add-to-mini-infer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">10.</span>Add to mini-infer
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="10.Add to mini-infer">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#full-source-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Full source code
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11-interview-corner" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">11.</span>Interview Corner
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#12-recap" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">12.</span>Recap
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post15/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">15.</span>CUDA from Zero
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post16/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">16.</span>Triton & FlashAttention
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post17/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">17.</span>Quantization & Speculative Decoding
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post18/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">18.</span>Parallelism & Disaggregation
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Phase 5: Production & Interviews
+    
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    
+      Phase 5: Production & Interviews
+    
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post19/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">19.</span>Docker, Kubernetes & Autoscaling
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post20/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">20.</span>Final System Design & Interview
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-the-problem" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">1.</span>The Problem
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-intuition" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">2.</span>Intuition
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-how-it-really-works" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">3.</span>How It Really Works
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-math-where-it-matters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">4.</span>Math Where It Matters
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">5.</span>Code
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-trade-offs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">6.</span>Trade-offs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-how-real-systems-do-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">7.</span>How Real Systems Do It
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-break-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">8.</span>Break It
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-exercises" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">9.</span>Exercises
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="9.Exercises">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#easy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Easy
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#medium" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Medium
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#hard" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hard
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#challenge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Challenge
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-add-to-mini-infer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">10.</span>Add to mini-infer
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="10.Add to mini-infer">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#full-source-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Full source code
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11-interview-corner" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">11.</span>Interview Corner
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#12-recap" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">12.</span>Recap
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="post-14-gpu-architecture-memory-hierarchy-and-the-roofline-model"><span class="ti-sr">Post 14: </span>GPU Architecture, Memory Hierarchy and the Roofline Model<a class="headerlink" href="#post-14-gpu-architecture-memory-hierarchy-and-the-roofline-model" title="Permanent link">&para;</a></h1><p class="ti-meta"><span class="ti-pos">Post 14 of 20  ·  Phase 4: GPUs &amp; Scale-Out</span><span>Lab 14 · hands-on version coming</span><span>about 12 min read</span></p>
+<h2 id="1-the-problem" class="ti-num"><span class="ti-secnum">1.</span>The Problem<a class="headerlink" href="#1-the-problem" title="Permanent link">&para;</a></h2>
+<p>You deploy Llama-3 8B on an NVIDIA GPU rated at 65 TFLOP/s (trillion floating-point operations per second) in FP16. You run a single user's decode loop and measure only <strong>2% GPU compute utilization</strong>. You ask: <em>"Is my PyTorch code broken? Why is a 65 TFLOP/s chip doing almost no math?"</em></p>
+<p>Nothing is broken—you just hit the <strong>Memory Wall</strong>. A GPU can multiply numbers <strong>200–300x faster</strong> than it can fetch bytes from its main <strong>HBM</strong> (High Bandwidth Memory) into its compute cores. Without the <strong>roofline model</strong>, you will waste weeks optimizing compute when your operation is actually starved for memory bandwidth (or vice versa).</p>
+<h2 id="2-intuition" class="ti-num"><span class="ti-secnum">2.</span>Intuition<a class="headerlink" href="#2-intuition" title="Permanent link">&para;</a></h2>
+<p>Think of a chef (compute units) who can chop 200 carrots per second, standing next to a tiny cutting board (<strong>SRAM</strong>, Static RAM—super fast on-chip memory) and a giant walk-in freezer down the hall (<strong>HBM</strong>—huge capacity, slower to walk back and forth):</p>
+<ul>
+<li><strong>Memory-bound (single-token decode):</strong> Walking all the way to the freezer to fetch 1 giant sack of carrots, chopping <em>one single slice</em>, and walking back to the freezer. The chef spends 99% of their time walking!</li>
+<li><strong>Compute-bound (prefill or large batch decode):</strong> Fetching that exact same sack of carrots once, and chopping 300 slices from it before walking back. Now the chef's knife speed (TFLOP/s) is the bottleneck!</li>
+</ul>
+<p><strong>Where this analogy stops being true:</strong></p>
+<ul>
+<li><strong>GPUs hide latency with massive parallelism.</strong> A GPU does not have 1 chef—it has dozens of <strong>SMs</strong> (Streaming Multiprocessors), each juggling thousands of lightweight threads grouped into <strong>warps</strong> of 32 threads. While one warp waits 400 clock cycles for HBM, the SM switches in 1 cycle to another ready warp.</li>
+</ul>
+<h2 id="3-how-it-really-works" class="ti-num"><span class="ti-secnum">3.</span>How It Really Works<a class="headerlink" href="#3-how-it-really-works" title="Permanent link">&para;</a></h2>
+<pre class="mermaid"><code>flowchart TD
+    HBM["HBM / Global VRAM (16-80 GB, ~0.3-3.3 TB/s, ~400 cycles)"] --&gt; L2["L2 Cache (4-50 MB, shared across SMs)"]
+    L2 --&gt; SM["Streaming Multiprocessor (SM) x 40-132"]
+    subgraph InsideSM["Inside One SM"]
+        SRAM["Shared Memory / L1 SRAM (~64-256 KB, ~19+ TB/s, ~20 cycles)"]
+        REG["Registers (Fastest, 1 cycle)"]
+        TC["Tensor Cores (Matrix Multiply Units)"]
+        SRAM --&gt; REG --&gt; TC
+    end
+    SM --&gt; InsideSM</code></pre>
+<p>Four hardware concepts explain almost every LLM performance number:</p>
+<ol>
+<li><strong>SMs and Warps:</strong> A GPU consists of many SMs (an NVIDIA T4 has 40 SMs; an H100 SXM has 132 SMs). Threads execute in lockstep groups of 32 called <strong>warps</strong> (SIMT: Single Instruction, Multiple Threads).</li>
+<li><strong>Memory hierarchy:</strong><ul>
+<li><strong>HBM / GDDR (VRAM):</strong> Huge (16–80 GB), slowest (~320 GB/s on T4; ~3,350 GB/s on H100 SXM).</li>
+<li><strong>L2 Cache:</strong> Shared across SMs (few MB to 50 MB).</li>
+<li><strong>Shared Memory (SRAM) &amp; Registers:</strong> Tiny (tens to hundreds of KB per SM), blazingly fast (~10x–20x faster than HBM). Keeping intermediate tiles inside SRAM is the entire secret behind tiled CUDA matmul (Post 15) and FlashAttention (Post 16).</li>
+</ul>
+</li>
+<li>
+<p><strong>Arithmetic Intensity (AI):</strong> The ratio of floating-point operations performed to total bytes moved from/to HBM:</p>
+<div class="arithmatex">\[\text{AI} = \frac{\text{FLOPs}}{\text{Bytes moved}} \quad (\text{FLOPs/byte})\]</div>
+</li>
+<li>
+<p><strong>The Roofline Model:</strong> Every GPU has a <strong>ridge point</strong>:</p>
+<div class="arithmatex">\[\text{AI}_{\text{ridge}} = \frac{\text{Peak FLOPs/s}}{\text{HBM Bandwidth (bytes/s)}}\]</div>
+<ul>
+<li>If <span class="arithmatex">\(\text{AI} &lt; \text{AI}_{\text{ridge}}\)</span>: <strong>Memory-bandwidth-bound</strong> (performance rises linearly with AI; speeding up math does nothing!).</li>
+<li>If <span class="arithmatex">\(\text{AI} \ge \text{AI}_{\text{ridge}}\)</span>: <strong>Compute-bound</strong> (performance hits the flat ceiling of Peak FLOPs/s).</li>
+</ul>
+</li>
+</ol>
+<h2 id="4-math-where-it-matters" class="ti-num"><span class="ti-secnum">4.</span>Math Where It Matters<a class="headerlink" href="#4-math-where-it-matters" title="Permanent link">&para;</a></h2>
+<p><strong>Roofline analysis of a Transformer linear layer <code>[M, K] x [K, N]</code> in FP16 (<span class="arithmatex">\(b = 2\)</span> bytes):</strong></p>
+<ul>
+<li><span class="arithmatex">\(\text{FLOPs} = 2 M K N\)</span> (one multiply + one add per inner product element).</li>
+<li><span class="arithmatex">\(\text{Bytes} = 2 (M K + K N + M N)\)</span>.</li>
+<li>
+<p>When <span class="arithmatex">\(M \ll K, N\)</span> (typical decode batch size <span class="arithmatex">\(M\)</span>): <span class="arithmatex">\(2(MK + KN + MN) \approx 2KN\)</span>, so:</p>
+<div class="arithmatex">\[\text{AI} \approx \frac{2 M K N}{2 K N} = M\text{ FLOPs/byte}\]</div>
+</li>
+</ul>
+<p><strong>Worked example (NVIDIA T4 vs. H100 SXM):</strong></p>
+<ul>
+<li><strong>T4:</strong> Peak FP16 <span class="arithmatex">\(= 65\text{ TFLOP/s}\)</span>, HBM bandwidth <span class="arithmatex">\(= 320\text{ GB/s}\)</span> <span class="arithmatex">\(\implies \text{AI}_{\text{ridge}} = 65{,}000 / 320 \approx \mathbf{203\text{ FLOPs/byte}}\)</span>.</li>
+<li><strong>H100 SXM:</strong> Peak FP16 <span class="arithmatex">\(= 989\text{ TFLOP/s}\)</span>, HBM bandwidth <span class="arithmatex">\(= 3{,}350\text{ GB/s}\)</span> <span class="arithmatex">\(\implies \text{AI}_{\text{ridge}} = 989{,}000 / 3{,}350 \approx \mathbf{295\text{ FLOPs/byte}}\)</span>.</li>
+</ul>
+<p>Now plug in a <code>4096 x 4096</code> weight matrix:</p>
+<ul>
+<li><strong>Single-user decode (<span class="arithmatex">\(M = 1\)</span>):</strong> <span class="arithmatex">\(\text{AI} \approx 1\text{ FLOP/byte} \ll 203\)</span> -&gt; heavily <strong>memory-bound</strong>!</li>
+<li><strong>Prefill (<span class="arithmatex">\(M = 512\)</span> tokens):</strong> <span class="arithmatex">\(\text{AI} = \frac{2 \times 512 \times 4096^2}{2(512 \cdot 4096 + 4096^2 + 512 \cdot 4096)} \approx \mathbf{410\text{ FLOPs/byte}} &gt; 203\)</span> -&gt; <strong>compute-bound</strong>!</li>
+</ul>
+<p>That single calculation explains <em>why</em> prefill saturates GPU compute while decode is starved for memory bandwidth unless you batch ~200+ tokens!</p>
+<h2 id="5-code" class="ti-num"><span class="ti-secnum">5.</span>Code<a class="headerlink" href="#5-code" title="Permanent link">&para;</a></h2>
+<p>We implemented <code>GPUSpec</code>, <code>matmul_arithmetic_intensity</code>, and <code>roofline_time_ms</code> in <code>mini_infer/core/roofline.py</code> (tested on CPU) and created <code>notebooks/14_roofline_benchmark.ipynb</code> to sweep <span class="arithmatex">\(M = 1 \dots 1024\)</span> on a real Colab T4 GPU (<strong>notebook GPU run: not tested in this CPU-only sandbox</strong>).</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">mini_infer.core.roofline</span><span class="w"> </span><span class="kn">import</span> <span class="n">NVIDIA_T4</span><span class="p">,</span> <span class="n">matmul_arithmetic_intensity</span><span class="p">,</span> <span class="n">roofline_time_ms</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="c1"># Single-token decode [1, 4096] x [4096, 4096] in FP16</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="n">ai_dec</span> <span class="o">=</span> <span class="n">matmul_arithmetic_intensity</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">4096</span><span class="p">,</span> <span class="mi">4096</span><span class="p">,</span> <span class="n">dtype_bytes</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="n">t_dec</span><span class="p">,</span> <span class="n">reg_dec</span> <span class="o">=</span> <span class="n">roofline_time_ms</span><span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="mi">1</span> <span class="o">*</span> <span class="mi">4096</span> <span class="o">*</span> <span class="mi">4096</span><span class="p">,</span> <span class="mi">2</span> <span class="o">*</span> <span class="p">(</span><span class="mi">4096</span> <span class="o">+</span> <span class="mi">4096</span><span class="o">**</span><span class="mi">2</span> <span class="o">+</span> <span class="mi">4096</span><span class="p">),</span> <span class="n">NVIDIA_T4</span><span class="p">)</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="c1"># 512-token prefill [512, 4096] x [4096, 4096] in FP16</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="n">ai_pre</span> <span class="o">=</span> <span class="n">matmul_arithmetic_intensity</span><span class="p">(</span><span class="mi">512</span><span class="p">,</span> <span class="mi">4096</span><span class="p">,</span> <span class="mi">4096</span><span class="p">,</span> <span class="n">dtype_bytes</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="n">t_pre</span><span class="p">,</span> <span class="n">reg_pre</span> <span class="o">=</span> <span class="n">roofline_time_ms</span><span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="mi">512</span> <span class="o">*</span> <span class="mi">4096</span> <span class="o">*</span> <span class="mi">4096</span><span class="p">,</span> <span class="mi">2</span> <span class="o">*</span> <span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="mi">512</span> <span class="o">*</span> <span class="mi">4096</span> <span class="o">+</span> <span class="mi">4096</span><span class="o">**</span><span class="mi">2</span><span class="p">),</span> <span class="n">NVIDIA_T4</span><span class="p">)</span>
+</code></pre></div>
+<p><strong>Observed unit test output (tested in Python 3.11):</strong></p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>PASSED: tests/test_post14_to_18_phase4.py::test_roofline_prefill_vs_decode_regime
+</code></pre></div>
+<h2 id="6-trade-offs" class="ti-num"><span class="ti-secnum">6.</span>Trade-offs<a class="headerlink" href="#6-trade-offs" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Optimization Lever</th>
+<th style="text-align: left;">Helps Memory-Bound Decode?</th>
+<th style="text-align: left;">Helps Compute-Bound Prefill?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Larger batch size <span class="arithmatex">\(M\)</span></td>
+<td style="text-align: left;"><strong>Yes</strong> (raises AI toward ridge point)</td>
+<td style="text-align: left;">Minimal (already at compute roof)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Weight quantization (FP16 -&gt; INT4)</td>
+<td style="text-align: left;"><strong>Yes</strong> (4x fewer bytes from HBM!)</td>
+<td style="text-align: left;">Only if hardware has faster INT4 Tensor Cores</td>
+</tr>
+<tr>
+<td style="text-align: left;">Faster Tensor Core clock</td>
+<td style="text-align: left;"><strong>No</strong> (still waiting on HBM)</td>
+<td style="text-align: left;"><strong>Yes</strong> (raises compute roof)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Kernel fusion (avoiding HBM round-trips)</td>
+<td style="text-align: left;"><strong>Yes</strong> (cuts bytes moved!)</td>
+<td style="text-align: left;">Slight benefit on elementwise ops</td>
+</tr>
+</tbody>
+</table>
+<h2 id="7-how-real-systems-do-it" class="ti-num"><span class="ti-secnum">7.</span>How Real Systems Do It<a class="headerlink" href="#7-how-real-systems-do-it" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>How To Scale Your Model:</strong> <a href="https://jax-ml.github.io/scaling-book/inference/">Austin et al. (Google DeepMind, 2025)</a> derives the exact critical batch size <span class="arithmatex">\(B_{\text{crit}} = \beta \cdot \alpha_{\text{hbm}}\)</span> (240 tokens on TPU v5e, ~280 on H100) using this exact roofline equation, proving why decode linear layers need huge batches while decode attention <em>never</em> reaches the compute roof (its AI stays <span class="arithmatex">\(\approx 1\)</span> regardless of batch size!).</li>
+<li><strong>vLLM &amp; SGLang:</strong> Use <strong>CUDA Graphs</strong> during decode to eliminate CPU kernel-launch overhead when each memory-bound decode kernel takes only microseconds.</li>
+</ul>
+<h2 id="8-break-it" class="ti-num"><span class="ti-secnum">8.</span>Break It<a class="headerlink" href="#8-break-it" title="Permanent link">&para;</a></h2>
+<p><strong>Experiment (Colab T4, <code>notebooks/14_roofline_benchmark.ipynb</code> — not tested on GPU here):</strong> Compare timing of <code>A @ B</code> at <span class="arithmatex">\(M = 1\)</span> vs. <span class="arithmatex">\(M = 32\)</span> on a T4 GPU. You will see that multiplying <strong>32x more numbers</strong> (<span class="arithmatex">\(M = 32\)</span>) takes almost the <strong>exact same wall-clock milliseconds</strong> as <span class="arithmatex">\(M = 1\)</span>, because both spend almost 100% of their time loading the 33.5 MB matrix <code>B</code> from HBM! Only once <span class="arithmatex">\(M\)</span> crosses ~200 does runtime start growing linearly with <span class="arithmatex">\(M\)</span>.</p>
+<h2 id="9-exercises" class="ti-num"><span class="ti-secnum">9.</span>Exercises<a class="headerlink" href="#9-exercises" title="Permanent link">&para;</a></h2>
+<h3 id="easy">Easy<a class="headerlink" href="#easy" title="Permanent link">&para;</a></h3>
+<p><strong>1. <em>(Conceptual)</em> What is the ridge point of a GPU, and what happens to the left vs. right of it?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Divide Peak FLOPs/s by HBM Bandwidth.</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p>The ridge point is <span class="arithmatex">\(\text{Peak FLOPs/s} / \text{HBM Bandwidth}\)</span> (in FLOPs/byte). Operations with arithmetic intensity below the ridge point are <strong>memory-bandwidth-bound</strong>; operations at or above it are <strong>compute-bound</strong>.</p>
+</details>
+<p><strong>2. <em>(Calculation)</em> A GPU has 400 TFLOP/s FP16 compute and 2,000 GB/s HBM bandwidth. What is its ridge point?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p><span class="arithmatex">\(400{,}000 / 2{,}000\)</span>.</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p><span class="arithmatex">\(400 \times 10^{12} / (2{,}000 \times 10^9) = \mathbf{200\text{ FLOPs/byte}}\)</span>.</p>
+</details>
+<p><strong>3. <em>(Prediction)</em> Elementwise ReLU (<code>y = max(0, x)</code>) does 1 FLOP per element and reads 2 bytes + writes 2 bytes in FP16 (4 bytes total). Is ReLU compute-bound or memory-bound on every modern GPU?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Compute its arithmetic intensity: <span class="arithmatex">\(1 / 4 = 0.25\)</span> FLOPs/byte!</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p>Heavily <strong>memory-bound</strong> (<span class="arithmatex">\(0.25 \ll 200\)</span>). That is why compilers fuse ReLU/SiLU/RMSNorm into adjacent kernels so intermediate tensors never touch HBM!</p>
+</details>
+<h3 id="medium">Medium<a class="headerlink" href="#medium" title="Permanent link">&para;</a></h3>
+<p><strong>4. <em>(Calculation)</em> Using Llama-3 8B (16 GB BF16 weights) on an H100 SXM (3,350 GB/s HBM bandwidth) at <code>batch_size = 1</code> (ignore KV cache for a moment), what is the absolute physical lower bound on single-token decode step time and upper bound on tokens/s?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p><span class="arithmatex">\(T_{\min} = \text{Weight bytes} / \text{HBM bandwidth}\)</span>.</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p><span class="arithmatex">\(T_{\min} = 16\text{ GB} / 3{,}350\text{ GB/s} \approx \mathbf{4.78\text{ ms/token}} \implies\)</span> at most <span class="arithmatex">\(\mathbf{209\text{ tokens/s}}\)</span>! No amount of PyTorch cleverness can beat the speed of HBM physics without shrinking weights (quantization) or predicting multiple tokens per weight load (speculative decoding).</p>
+</details>
+<p><strong>5. <em>(Conceptual)</em> Why does increasing batch size <span class="arithmatex">\(B\)</span> eventually make linear layers (MLP) compute-bound, yet decode <strong>attention</strong> stays memory-bound even at <span class="arithmatex">\(B = 256\)</span>?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>In MLP, all <span class="arithmatex">\(B\)</span> requests share the <em>same</em> weight matrix <span class="arithmatex">\(W\)</span>. In attention, do all <span class="arithmatex">\(B\)</span> requests share the same KV cache?</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p>No! Every request in the batch has its <em>own</em> distinct KV cache. Doubling <span class="arithmatex">\(B\)</span> doubles both attention FLOPs and KV-cache HBM reads, so decode attention's arithmetic intensity stays constant (<span class="arithmatex">\(\approx 1\)</span> FLOP/byte in MHA, or <span class="arithmatex">\(n_{\text{heads}}/n_{\text{kv}}\)</span> in GQA).</p>
+</details>
+<p><strong>6. <em>(Debugging)</em> An engineer profiles a PyTorch decode loop on a T4 GPU and sees <code>nvidia-smi</code> reporting 95% "GPU-Util", so they assume the GPU's Tensor Cores are maxed out. Why is <code>nvidia-smi</code> GPU-Util misleading?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>What does <code>nvidia-smi</code> GPU-Util actually measure?</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p><code>nvidia-smi</code> GPU-Util only measures the fraction of time <em>any</em> GPU kernel was active on the chip—even if that kernel was 98% stalled waiting on HBM! Always check Tensor Core / SM throughput and achieved HBM bandwidth in a profiler (like Nsight Compute) instead.</p>
+</details>
+<h3 id="hard">Hard<a class="headerlink" href="#hard" title="Permanent link">&para;</a></h3>
+<p><strong>7. <em>(Calculation)</em> Suppose you quantize weights from FP16 (2 bytes) to INT4 (0.5 bytes) while still doing FP16 Tensor Core math (W4A16). How does the critical batch size <span class="arithmatex">\(B_{\text{crit}}\)</span> change on an H100 (ridge point ~295)?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Reading 4x fewer weight bytes makes HBM reads 4x faster while Peak FP16 FLOPs stay unchanged!</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p>Because <span class="arithmatex">\(B_{\text{crit}} = \text{AI}_{\text{ridge}} \times (\text{bytes per weight} / 2)\)</span>, shrinking weights 4x cuts <span class="arithmatex">\(B_{\text{crit}}\)</span> by <strong>4x</strong> (from ~295 down to <strong>~74 tokens</strong>) and makes <code>batch_size = 1</code> decode nearly <strong>4x faster</strong>!</p>
+</details>
+<p><strong>8. <em>(Design)</em> Explain why GPUs need thousands of concurrent threads per SM (high occupancy) to reach peak HBM bandwidth.</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Apply Little's Law to memory latency (~400 cycles) × bandwidth!</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p>To keep the memory bus full while waiting 400+ cycles for each HBM read to return, an SM must have dozens of independent warps issuing overlapping memory requests in flight simultaneously (<strong>latency hiding</strong>). Low occupancy leaves the memory controller starving.</p>
+</details>
+<h3 id="challenge">Challenge<a class="headerlink" href="#challenge" title="Permanent link">&para;</a></h3>
+<p><strong>9. <em>(System Design)</em> You need to serve Llama-3 8B (16 GB BF16) on an H100 (80 GB HBM, 3,350 GB/s) with a 2,048-token average context (256 MiB KV cache per request in BF16). Compute the theoretical minimum step time and throughput at <span class="arithmatex">\(B = 1\)</span>, <span class="arithmatex">\(B = 32\)</span>, and <span class="arithmatex">\(B = 128\)</span> using the Scaling Book's formula <span class="arithmatex">\(T_{\text{step}} = \frac{B \cdot \text{KV} + \text{Params}}{\text{BW}}\)</span>.</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Convert 256 MiB <span class="arithmatex">\(\approx 0.268\)</span> GB and divide by 3,350 GB/s.</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<ul>
+<li><strong><span class="arithmatex">\(B = 1\)</span>:</strong> <span class="arithmatex">\((0.268 + 16) / 3350 = \mathbf{4.86\text{ ms}}\)</span> -&gt; <span class="arithmatex">\(206\text{ tok/s}\)</span>.</li>
+<li><strong><span class="arithmatex">\(B = 32\)</span>:</strong> <span class="arithmatex">\((8.59 + 16) / 3350 = \mathbf{7.34\text{ ms}}\)</span> -&gt; <span class="arithmatex">\(32 / 0.00734 = \mathbf{4{,}360\text{ tok/s}}\)</span> (21x throughput for only 1.5x latency!).</li>
+<li><strong><span class="arithmatex">\(B = 128\)</span>:</strong> <span class="arithmatex">\((34.36 + 16) / 3350 = \mathbf{15.03\text{ ms}}\)</span> -&gt; <span class="arithmatex">\(128 / 0.01503 = \mathbf{8{,}516\text{ tok/s}}\)</span> (notice KV cache reads now dominate weight reads 2-to-1!).</li>
+</ul>
+</details>
+<h2 id="10-add-to-mini-infer" class="ti-num"><span class="ti-secnum">10.</span>Add to <code>mini-infer</code><a class="headerlink" href="#10-add-to-mini-infer" title="Permanent link">&para;</a></h2>
+<p><strong>Files created:</strong></p>
+<ol>
+<li><code>mini_infer/core/roofline.py</code> — implements <code>GPUSpec</code>, <code>NVIDIA_T4</code>, <code>NVIDIA_H100_SXM</code>, <code>matmul_arithmetic_intensity</code>, and <code>roofline_time_ms</code>.</li>
+<li><code>notebooks/14_roofline_benchmark.ipynb</code> — Colab T4 benchmark script (<strong>not tested on GPU</strong>).</li>
+<li><code>tests/test_post14_to_18_phase4.py</code> — <code>test_roofline_prefill_vs_decode_regime</code> (tested in Python 3.11).</li>
+</ol>
+<h3 id="full-source-code">Full source code<a class="headerlink" href="#full-source-code" title="Permanent link">&para;</a></h3>
+<p>The complete files for this post, pulled from the <code>mini-infer</code> repository each time the site is built, so they always match the tested code. Click a file name to expand it.</p>
+<details class="example">
+<summary><code>mini_infer/core/roofline.py</code></summary>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="sd">"""GPU roofline model and arithmetic intensity calculators (Post 14)."""</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="k">class</span><span class="w"> </span><span class="nc">GPUSpec</span><span class="p">:</span>
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span>
+<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>    <span class="n">peak_fp16_tflops</span><span class="p">:</span> <span class="nb">float</span>
+<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a>    <span class="n">hbm_bandwidth_gb_s</span><span class="p">:</span> <span class="nb">float</span>
+<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a>
+<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a>    <span class="nd">@property</span>
+<a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">ridge_point_flops_per_byte</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a><span class="w">        </span><span class="sd">"""Hardware arithmetic intensity ridge point (FLOPs / byte)."""</span>
+<a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a>        <span class="k">return</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">peak_fp16_tflops</span> <span class="o">*</span> <span class="mf">1e12</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">hbm_bandwidth_gb_s</span> <span class="o">*</span> <span class="mf">1e9</span><span class="p">)</span>
+<a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a>
+<a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a>
+<a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a><span class="c1"># Reference hardware specs (NVIDIA T4 &amp; H100 SXM)</span>
+<a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a><span class="n">NVIDIA_T4</span> <span class="o">=</span> <span class="n">GPUSpec</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"NVIDIA T4 (Colab/Kaggle)"</span><span class="p">,</span> <span class="n">peak_fp16_tflops</span><span class="o">=</span><span class="mf">65.0</span><span class="p">,</span> <span class="n">hbm_bandwidth_gb_s</span><span class="o">=</span><span class="mf">320.0</span><span class="p">)</span>
+<a id="__codelineno-2-20" name="__codelineno-2-20" href="#__codelineno-2-20"></a><span class="n">NVIDIA_H100_SXM</span> <span class="o">=</span> <span class="n">GPUSpec</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"NVIDIA H100 SXM"</span><span class="p">,</span> <span class="n">peak_fp16_tflops</span><span class="o">=</span><span class="mf">989.0</span><span class="p">,</span> <span class="n">hbm_bandwidth_gb_s</span><span class="o">=</span><span class="mf">3350.0</span><span class="p">)</span>
+<a id="__codelineno-2-21" name="__codelineno-2-21" href="#__codelineno-2-21"></a>
+<a id="__codelineno-2-22" name="__codelineno-2-22" href="#__codelineno-2-22"></a>
+<a id="__codelineno-2-23" name="__codelineno-2-23" href="#__codelineno-2-23"></a><span class="k">def</span><span class="w"> </span><span class="nf">matmul_arithmetic_intensity</span><span class="p">(</span><span class="n">m</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">k</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">n</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">dtype_bytes</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">2</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<a id="__codelineno-2-24" name="__codelineno-2-24" href="#__codelineno-2-24"></a><span class="w">    </span><span class="sd">"""FLOPs/byte for multiplying [M, K] x [K, N] -&gt; [M, N]."""</span>
+<a id="__codelineno-2-25" name="__codelineno-2-25" href="#__codelineno-2-25"></a>    <span class="n">flops</span> <span class="o">=</span> <span class="mf">2.0</span> <span class="o">*</span> <span class="n">m</span> <span class="o">*</span> <span class="n">k</span> <span class="o">*</span> <span class="n">n</span>
+<a id="__codelineno-2-26" name="__codelineno-2-26" href="#__codelineno-2-26"></a>    <span class="n">bytes_moved</span> <span class="o">=</span> <span class="n">dtype_bytes</span> <span class="o">*</span> <span class="p">(</span><span class="n">m</span> <span class="o">*</span> <span class="n">k</span> <span class="o">+</span> <span class="n">k</span> <span class="o">*</span> <span class="n">n</span> <span class="o">+</span> <span class="n">m</span> <span class="o">*</span> <span class="n">n</span><span class="p">)</span>
+<a id="__codelineno-2-27" name="__codelineno-2-27" href="#__codelineno-2-27"></a>    <span class="k">return</span> <span class="n">flops</span> <span class="o">/</span> <span class="n">bytes_moved</span>
+<a id="__codelineno-2-28" name="__codelineno-2-28" href="#__codelineno-2-28"></a>
+<a id="__codelineno-2-29" name="__codelineno-2-29" href="#__codelineno-2-29"></a>
+<a id="__codelineno-2-30" name="__codelineno-2-30" href="#__codelineno-2-30"></a><span class="k">def</span><span class="w"> </span><span class="nf">roofline_time_ms</span><span class="p">(</span><span class="n">flops</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">bytes_moved</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">gpu</span><span class="p">:</span> <span class="n">GPUSpec</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<a id="__codelineno-2-31" name="__codelineno-2-31" href="#__codelineno-2-31"></a><span class="w">    </span><span class="sd">"""Return (theoretical_min_ms, regime) where regime is 'compute-bound' or 'memory-bound'."""</span>
+<a id="__codelineno-2-32" name="__codelineno-2-32" href="#__codelineno-2-32"></a>    <span class="n">t_compute_s</span> <span class="o">=</span> <span class="n">flops</span> <span class="o">/</span> <span class="p">(</span><span class="n">gpu</span><span class="o">.</span><span class="n">peak_fp16_tflops</span> <span class="o">*</span> <span class="mf">1e12</span><span class="p">)</span>
+<a id="__codelineno-2-33" name="__codelineno-2-33" href="#__codelineno-2-33"></a>    <span class="n">t_mem_s</span> <span class="o">=</span> <span class="n">bytes_moved</span> <span class="o">/</span> <span class="p">(</span><span class="n">gpu</span><span class="o">.</span><span class="n">hbm_bandwidth_gb_s</span> <span class="o">*</span> <span class="mf">1e9</span><span class="p">)</span>
+<a id="__codelineno-2-34" name="__codelineno-2-34" href="#__codelineno-2-34"></a>    <span class="k">if</span> <span class="n">t_compute_s</span> <span class="o">&gt;=</span> <span class="n">t_mem_s</span><span class="p">:</span>
+<a id="__codelineno-2-35" name="__codelineno-2-35" href="#__codelineno-2-35"></a>        <span class="k">return</span> <span class="n">t_compute_s</span> <span class="o">*</span> <span class="mf">1000.0</span><span class="p">,</span> <span class="s2">"compute-bound"</span>
+<a id="__codelineno-2-36" name="__codelineno-2-36" href="#__codelineno-2-36"></a>    <span class="k">return</span> <span class="n">t_mem_s</span> <span class="o">*</span> <span class="mf">1000.0</span><span class="p">,</span> <span class="s2">"memory-bound"</span>
+</code></pre></div>
+</details>
+<details class="example">
+<summary><code>tests/test_post14_to_18_phase4.py</code></summary>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="sd">"""Tests for Post 14 (Roofline), Post 17 (Quantization &amp; SpecDecode), and Post 18 (TP &amp; Disagg)."""</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="kn">import</span><span class="w"> </span><span class="nn">pytest</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="kn">from</span><span class="w"> </span><span class="nn">mini_infer.core.quant_spec</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>    <span class="n">dequantize_per_channel_int8</span><span class="p">,</span>
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>    <span class="n">quantize_per_channel_int8</span><span class="p">,</span>
+<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a>    <span class="n">speculative_verify_step</span><span class="p">,</span>
+<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="p">)</span>
+<a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="kn">from</span><span class="w"> </span><span class="nn">mini_infer.core.roofline</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+<a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a>    <span class="n">NVIDIA_H100_SXM</span><span class="p">,</span>
+<a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a>    <span class="n">NVIDIA_T4</span><span class="p">,</span>
+<a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a>    <span class="n">matmul_arithmetic_intensity</span><span class="p">,</span>
+<a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a>    <span class="n">roofline_time_ms</span><span class="p">,</span>
+<a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a><span class="p">)</span>
+<a id="__codelineno-3-17" name="__codelineno-3-17" href="#__codelineno-3-17"></a><span class="kn">from</span><span class="w"> </span><span class="nn">mini_infer.parallel.disagg_sim</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+<a id="__codelineno-3-18" name="__codelineno-3-18" href="#__codelineno-3-18"></a>    <span class="n">simulate_prefill_decode_disaggregation</span><span class="p">,</span>
+<a id="__codelineno-3-19" name="__codelineno-3-19" href="#__codelineno-3-19"></a>    <span class="n">simulate_tensor_parallel_mlp</span><span class="p">,</span>
+<a id="__codelineno-3-20" name="__codelineno-3-20" href="#__codelineno-3-20"></a><span class="p">)</span>
+<a id="__codelineno-3-21" name="__codelineno-3-21" href="#__codelineno-3-21"></a>
+<a id="__codelineno-3-22" name="__codelineno-3-22" href="#__codelineno-3-22"></a>
+<a id="__codelineno-3-23" name="__codelineno-3-23" href="#__codelineno-3-23"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_roofline_prefill_vs_decode_regime</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<a id="__codelineno-3-24" name="__codelineno-3-24" href="#__codelineno-3-24"></a>    <span class="c1"># Single-token decode matmul [1, 4096] x [4096, 4096] in FP16 -&gt; AI ~ 1 FLOP/byte (memory-bound!)</span>
+<a id="__codelineno-3-25" name="__codelineno-3-25" href="#__codelineno-3-25"></a>    <span class="n">ai_decode</span> <span class="o">=</span> <span class="n">matmul_arithmetic_intensity</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">4096</span><span class="p">,</span> <span class="mi">4096</span><span class="p">,</span> <span class="n">dtype_bytes</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+<a id="__codelineno-3-26" name="__codelineno-3-26" href="#__codelineno-3-26"></a>    <span class="k">assert</span> <span class="n">ai_decode</span> <span class="o">&lt;</span> <span class="mf">2.0</span>
+<a id="__codelineno-3-27" name="__codelineno-3-27" href="#__codelineno-3-27"></a>    <span class="n">_</span><span class="p">,</span> <span class="n">regime_dec</span> <span class="o">=</span> <span class="n">roofline_time_ms</span><span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="mi">1</span> <span class="o">*</span> <span class="mi">4096</span> <span class="o">*</span> <span class="mi">4096</span><span class="p">,</span> <span class="mi">2</span> <span class="o">*</span> <span class="p">(</span><span class="mi">4096</span> <span class="o">+</span> <span class="mi">4096</span> <span class="o">*</span> <span class="mi">4096</span> <span class="o">+</span> <span class="mi">4096</span><span class="p">),</span> <span class="n">NVIDIA_T4</span><span class="p">)</span>
+<a id="__codelineno-3-28" name="__codelineno-3-28" href="#__codelineno-3-28"></a>    <span class="k">assert</span> <span class="n">regime_dec</span> <span class="o">==</span> <span class="s2">"memory-bound"</span>
+<a id="__codelineno-3-29" name="__codelineno-3-29" href="#__codelineno-3-29"></a>
+<a id="__codelineno-3-30" name="__codelineno-3-30" href="#__codelineno-3-30"></a>    <span class="c1"># Large prefill matmul [512, 4096] x [4096, 4096] -&gt; AI &gt; T4 ridge (~203 FLOPs/byte) -&gt; compute-bound!</span>
+<a id="__codelineno-3-31" name="__codelineno-3-31" href="#__codelineno-3-31"></a>    <span class="n">ai_prefill</span> <span class="o">=</span> <span class="n">matmul_arithmetic_intensity</span><span class="p">(</span><span class="mi">512</span><span class="p">,</span> <span class="mi">4096</span><span class="p">,</span> <span class="mi">4096</span><span class="p">,</span> <span class="n">dtype_bytes</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+<a id="__codelineno-3-32" name="__codelineno-3-32" href="#__codelineno-3-32"></a>    <span class="k">assert</span> <span class="n">ai_prefill</span> <span class="o">&gt;</span> <span class="n">NVIDIA_T4</span><span class="o">.</span><span class="n">ridge_point_flops_per_byte</span>
+<a id="__codelineno-3-33" name="__codelineno-3-33" href="#__codelineno-3-33"></a>    <span class="n">_</span><span class="p">,</span> <span class="n">regime_pre</span> <span class="o">=</span> <span class="n">roofline_time_ms</span><span class="p">(</span>
+<a id="__codelineno-3-34" name="__codelineno-3-34" href="#__codelineno-3-34"></a>        <span class="mi">2</span> <span class="o">*</span> <span class="mi">512</span> <span class="o">*</span> <span class="mi">4096</span> <span class="o">*</span> <span class="mi">4096</span><span class="p">,</span> <span class="mi">2</span> <span class="o">*</span> <span class="p">(</span><span class="mi">512</span> <span class="o">*</span> <span class="mi">4096</span> <span class="o">+</span> <span class="mi">4096</span> <span class="o">*</span> <span class="mi">4096</span> <span class="o">+</span> <span class="mi">512</span> <span class="o">*</span> <span class="mi">4096</span><span class="p">),</span> <span class="n">NVIDIA_T4</span>
+<a id="__codelineno-3-35" name="__codelineno-3-35" href="#__codelineno-3-35"></a>    <span class="p">)</span>
+<a id="__codelineno-3-36" name="__codelineno-3-36" href="#__codelineno-3-36"></a>    <span class="k">assert</span> <span class="n">regime_pre</span> <span class="o">==</span> <span class="s2">"compute-bound"</span>
+<a id="__codelineno-3-37" name="__codelineno-3-37" href="#__codelineno-3-37"></a>    <span class="k">assert</span> <span class="n">NVIDIA_H100_SXM</span><span class="o">.</span><span class="n">ridge_point_flops_per_byte</span> <span class="o">==</span> <span class="n">pytest</span><span class="o">.</span><span class="n">approx</span><span class="p">(</span><span class="mf">295.22388</span><span class="p">,</span> <span class="n">rel</span><span class="o">=</span><span class="mf">1e-3</span><span class="p">)</span>
+<a id="__codelineno-3-38" name="__codelineno-3-38" href="#__codelineno-3-38"></a>
+<a id="__codelineno-3-39" name="__codelineno-3-39" href="#__codelineno-3-39"></a>
+<a id="__codelineno-3-40" name="__codelineno-3-40" href="#__codelineno-3-40"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_int8_quantization_and_speculative_decoding_exactness</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<a id="__codelineno-3-41" name="__codelineno-3-41" href="#__codelineno-3-41"></a>    <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="mi">7</span><span class="p">)</span>
+<a id="__codelineno-3-42" name="__codelineno-3-42" href="#__codelineno-3-42"></a>    <span class="n">w</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">,</span> <span class="p">(</span><span class="mi">16</span><span class="p">,</span> <span class="mi">32</span><span class="p">))</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+<a id="__codelineno-3-43" name="__codelineno-3-43" href="#__codelineno-3-43"></a>    <span class="n">q</span><span class="p">,</span> <span class="n">scales</span> <span class="o">=</span> <span class="n">quantize_per_channel_int8</span><span class="p">(</span><span class="n">w</span><span class="p">)</span>
+<a id="__codelineno-3-44" name="__codelineno-3-44" href="#__codelineno-3-44"></a>    <span class="k">assert</span> <span class="n">q</span><span class="o">.</span><span class="n">dtype</span> <span class="o">==</span> <span class="n">np</span><span class="o">.</span><span class="n">int8</span>
+<a id="__codelineno-3-45" name="__codelineno-3-45" href="#__codelineno-3-45"></a>    <span class="n">w_hat</span> <span class="o">=</span> <span class="n">dequantize_per_channel_int8</span><span class="p">(</span><span class="n">q</span><span class="p">,</span> <span class="n">scales</span><span class="p">)</span>
+<a id="__codelineno-3-46" name="__codelineno-3-46" href="#__codelineno-3-46"></a>    <span class="c1"># Per-channel INT8 error is tiny (&lt; 1% of max abs)</span>
+<a id="__codelineno-3-47" name="__codelineno-3-47" href="#__codelineno-3-47"></a>    <span class="k">assert</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">w</span> <span class="o">-</span> <span class="n">w_hat</span><span class="p">)))</span> <span class="o">&lt;</span> <span class="mf">0.02</span>
+<a id="__codelineno-3-48" name="__codelineno-3-48" href="#__codelineno-3-48"></a>
+<a id="__codelineno-3-49" name="__codelineno-3-49" href="#__codelineno-3-49"></a>    <span class="c1"># Speculative decoding: when draft_probs == target_probs, all K tokens + 1 bonus are accepted!</span>
+<a id="__codelineno-3-50" name="__codelineno-3-50" href="#__codelineno-3-50"></a>    <span class="n">p</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.7</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">],</span> <span class="p">[</span><span class="mf">0.6</span><span class="p">,</span> <span class="mf">0.3</span><span class="p">,</span> <span class="mf">0.1</span><span class="p">],</span> <span class="p">[</span><span class="mf">0.2</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">,</span> <span class="mf">0.6</span><span class="p">]])</span>
+<a id="__codelineno-3-51" name="__codelineno-3-51" href="#__codelineno-3-51"></a>    <span class="n">out</span> <span class="o">=</span> <span class="n">speculative_verify_step</span><span class="p">([</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">],</span> <span class="n">draft_probs</span><span class="o">=</span><span class="n">p</span><span class="p">[:</span><span class="mi">2</span><span class="p">],</span> <span class="n">target_probs</span><span class="o">=</span><span class="n">p</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="n">rng</span><span class="p">)</span>
+<a id="__codelineno-3-52" name="__codelineno-3-52" href="#__codelineno-3-52"></a>    <span class="k">assert</span> <span class="nb">len</span><span class="p">(</span><span class="n">out</span><span class="p">)</span> <span class="o">==</span> <span class="mi">3</span>  <span class="c1"># 2 accepted + 1 bonus token</span>
+<a id="__codelineno-3-53" name="__codelineno-3-53" href="#__codelineno-3-53"></a>    <span class="k">assert</span> <span class="n">out</span><span class="p">[:</span><span class="mi">2</span><span class="p">]</span> <span class="o">==</span> <span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">]</span>
+<a id="__codelineno-3-54" name="__codelineno-3-54" href="#__codelineno-3-54"></a>
+<a id="__codelineno-3-55" name="__codelineno-3-55" href="#__codelineno-3-55"></a>    <span class="c1"># When draft proposes an impossible token (target prob = 0), it is ALWAYS rejected and corrected!</span>
+<a id="__codelineno-3-56" name="__codelineno-3-56" href="#__codelineno-3-56"></a>    <span class="n">bad_draft</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">]])</span>
+<a id="__codelineno-3-57" name="__codelineno-3-57" href="#__codelineno-3-57"></a>    <span class="n">target</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">]])</span>
+<a id="__codelineno-3-58" name="__codelineno-3-58" href="#__codelineno-3-58"></a>    <span class="n">out2</span> <span class="o">=</span> <span class="n">speculative_verify_step</span><span class="p">([</span><span class="mi">0</span><span class="p">],</span> <span class="n">draft_probs</span><span class="o">=</span><span class="n">bad_draft</span><span class="p">,</span> <span class="n">target_probs</span><span class="o">=</span><span class="n">target</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="n">rng</span><span class="p">)</span>
+<a id="__codelineno-3-59" name="__codelineno-3-59" href="#__codelineno-3-59"></a>    <span class="k">assert</span> <span class="n">out2</span> <span class="o">==</span> <span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+<a id="__codelineno-3-60" name="__codelineno-3-60" href="#__codelineno-3-60"></a>
+<a id="__codelineno-3-61" name="__codelineno-3-61" href="#__codelineno-3-61"></a>
+<a id="__codelineno-3-62" name="__codelineno-3-62" href="#__codelineno-3-62"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_tensor_parallel_mlp_matches_single_gpu_and_disagg_sim</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<a id="__codelineno-3-63" name="__codelineno-3-63" href="#__codelineno-3-63"></a>    <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="mi">11</span><span class="p">)</span>
+<a id="__codelineno-3-64" name="__codelineno-3-64" href="#__codelineno-3-64"></a>    <span class="n">x</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">16</span><span class="p">))</span>
+<a id="__codelineno-3-65" name="__codelineno-3-65" href="#__codelineno-3-65"></a>    <span class="n">w_up</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">,</span> <span class="p">(</span><span class="mi">16</span><span class="p">,</span> <span class="mi">32</span><span class="p">))</span>
+<a id="__codelineno-3-66" name="__codelineno-3-66" href="#__codelineno-3-66"></a>    <span class="n">w_down</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">,</span> <span class="p">(</span><span class="mi">32</span><span class="p">,</span> <span class="mi">16</span><span class="p">))</span>
+<a id="__codelineno-3-67" name="__codelineno-3-67" href="#__codelineno-3-67"></a>
+<a id="__codelineno-3-68" name="__codelineno-3-68" href="#__codelineno-3-68"></a>    <span class="n">ref</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">x</span> <span class="o">@</span> <span class="n">w_up</span><span class="p">)</span> <span class="o">@</span> <span class="n">w_down</span>
+<a id="__codelineno-3-69" name="__codelineno-3-69" href="#__codelineno-3-69"></a>    <span class="n">tp_out</span><span class="p">,</span> <span class="n">comm_bytes</span> <span class="o">=</span> <span class="n">simulate_tensor_parallel_mlp</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">w_up</span><span class="p">,</span> <span class="n">w_down</span><span class="p">,</span> <span class="n">tp_size</span><span class="o">=</span><span class="mi">4</span><span class="p">)</span>
+<a id="__codelineno-3-70" name="__codelineno-3-70" href="#__codelineno-3-70"></a>    <span class="k">assert</span> <span class="n">np</span><span class="o">.</span><span class="n">allclose</span><span class="p">(</span><span class="n">tp_out</span><span class="p">,</span> <span class="n">ref</span><span class="p">,</span> <span class="n">atol</span><span class="o">=</span><span class="mf">1e-10</span><span class="p">)</span>
+<a id="__codelineno-3-71" name="__codelineno-3-71" href="#__codelineno-3-71"></a>    <span class="k">assert</span> <span class="n">comm_bytes</span> <span class="o">&gt;</span> <span class="mi">0</span>
+<a id="__codelineno-3-72" name="__codelineno-3-72" href="#__codelineno-3-72"></a>
+<a id="__codelineno-3-73" name="__codelineno-3-73" href="#__codelineno-3-73"></a>    <span class="n">res</span> <span class="o">=</span> <span class="n">simulate_prefill_decode_disaggregation</span><span class="p">(</span><span class="n">prompt_tokens</span><span class="o">=</span><span class="mi">2048</span><span class="p">,</span> <span class="n">kv_bytes_per_token</span><span class="o">=</span><span class="mi">131_072</span><span class="p">,</span> <span class="n">link_gb_s</span><span class="o">=</span><span class="mf">50.0</span><span class="p">)</span>
+<a id="__codelineno-3-74" name="__codelineno-3-74" href="#__codelineno-3-74"></a>    <span class="k">assert</span> <span class="n">res</span><span class="o">.</span><span class="n">disagg_itl_ms</span> <span class="o">&lt;</span> <span class="n">res</span><span class="o">.</span><span class="n">colocated_itl_ms</span>
+<a id="__codelineno-3-75" name="__codelineno-3-75" href="#__codelineno-3-75"></a>    <span class="k">assert</span> <span class="n">res</span><span class="o">.</span><span class="n">kv_transfer_ms</span> <span class="o">==</span> <span class="n">pytest</span><span class="o">.</span><span class="n">approx</span><span class="p">(</span><span class="mf">5.3687</span><span class="p">,</span> <span class="n">rel</span><span class="o">=</span><span class="mf">1e-3</span><span class="p">)</span>
+</code></pre></div>
+</details>
+<p><strong>Notebook:</strong> <a href="../notebooks/14_roofline_benchmark.ipynb">Download <code>14_roofline_benchmark.ipynb</code></a>, then open it in Google Colab or Kaggle (<strong>File -&gt; Upload notebook</strong>).</p>
+<h2 id="11-interview-corner" class="ti-num"><span class="ti-secnum">11.</span>Interview Corner<a class="headerlink" href="#11-interview-corner" title="Permanent link">&para;</a></h2>
+<ol>
+<li>
+<p><strong>Walk through the roofline model and prove why LLM decode is memory-bandwidth-bound while prefill is compute-bound.</strong> <em>(know deeply)</em></p>
+<ul>
+<li><strong>Strong answer:</strong> Compare operation arithmetic intensity (FLOPs/byte) against the GPU's ridge point (Peak FLOPs/s ÷ HBM BW, ~200–300 FLOPs/byte). For a linear layer <code>[M, K] x [K, N]</code> in FP16, <span class="arithmatex">\(\text{AI} \approx M\)</span>. Prefill has large <span class="arithmatex">\(M\)</span> (hundreds/thousands of prompt tokens) so <span class="arithmatex">\(\text{AI} &gt; \text{ridge}\)</span> (compute-bound); small-batch decode has tiny <span class="arithmatex">\(M\)</span> so <span class="arithmatex">\(\text{AI} \ll \text{ridge}\)</span> (memory-bound).</li>
+<li><strong>Likely follow-up:</strong> <em>How do you compute the theoretical minimum single-user decode latency?</em> (Total weight bytes + KV cache bytes divided by HBM bandwidth.)</li>
+</ul>
+</li>
+<li>
+<p><strong>Why is GPU on-chip SRAM so critical even though it is only ~200 KB per SM?</strong> <em>(know deeply)</em></p>
+<ul>
+<li><strong>Strong answer:</strong> SRAM has ~10x–20x higher bandwidth and ~20x lower latency than HBM. Algorithms that tile data into SRAM (tiled GEMM, FlashAttention) reuse loaded elements many times before writing back to HBM, turning memory-bound ops into compute-bound ops.</li>
+<li><strong>Likely follow-up:</strong> <em>What happens if a fused kernel uses too many registers or too much shared memory per block?</em> (SM occupancy drops, reducing latency hiding.)</li>
+</ul>
+</li>
+<li>
+<p><strong>What is a GPU warp, and what is warp divergence?</strong> <em>(working knowledge)</em></p>
+<ul>
+<li><strong>Strong answer:</strong> A warp is 32 threads executing the same instruction in lockstep. If an <code>if/else</code> branch splits threads within the same warp, the hardware must execute both branches serially with inactive threads masked off, cutting throughput in half.</li>
+<li><strong>Likely follow-up:</strong> <em>Does branch divergence happen if different warps take different branches?</em> (No—only within the same 32-thread warp.)</li>
+</ul>
+</li>
+<li>
+<p><strong>Why does decode attention stay memory-bound even at large batch sizes?</strong> <em>(working knowledge)</em></p>
+<ul>
+<li><strong>Strong answer:</strong> Each sequence in the batch has its own separate KV cache, so batching scales attention FLOPs and HBM KV reads equally—leaving arithmetic intensity flat.</li>
+<li><strong>Likely follow-up:</strong> <em>How does GQA improve decode attention's arithmetic intensity?</em> (Sharing 1 KV head across <span class="arithmatex">\(g\)</span> query heads does <span class="arithmatex">\(g\times\)</span> more FLOPs per KV byte read.)</li>
+</ul>
+</li>
+<li>
+<p><strong>What is kernel fusion, and why is it huge for Transformer inference?</strong> <em>(just recognise — we write a fused kernel in Post 16)</em></p>
+<ul>
+<li><strong>Strong answer:</strong> Combining consecutive memory-bound ops (like <code>RMSNorm + residual add</code> or <code>QK^T + softmax + V</code>) into one GPU kernel so intermediate tensors stay in registers/SRAM instead of writing to and reading back from slow HBM.</li>
+<li><strong>Likely follow-up:</strong> <em>Does <code>torch.compile</code> do kernel fusion automatically?</em> (Yes—TorchInductor generates fused Triton kernels automatically for elementwise and reduction graphs.)</li>
+</ul>
+</li>
+</ol>
+<h2 id="12-recap" class="ti-num"><span class="ti-secnum">12.</span>Recap<a class="headerlink" href="#12-recap" title="Permanent link">&para;</a></h2>
+<p><strong>Key points</strong></p>
+<ul>
+<li>GPUs have a steep memory hierarchy: fast tiny SRAM/registers on-chip vs. huge slower HBM off-chip.</li>
+<li>The roofline ridge point (<span class="arithmatex">\(\text{Peak FLOPs/s} / \text{HBM BW} \approx 200\text{–}300\text{ FLOPs/byte}\)</span>) separates memory-bound from compute-bound ops.</li>
+<li>Single-user LLM decode is strictly bound by HBM bandwidth; prefill is bound by Tensor Core FLOPs.</li>
+</ul>
+<p><strong>Self-check</strong></p>
+<ul>
+<li>Calculate the minimum single-user decode time for a 70B BF16 model (140 GB) on a 3,350 GB/s H100 (hint: ~42 ms/token).</li>
+<li>Why does <code>nvidia-smi</code> GPU-Util not tell you whether a kernel is compute-bound?</li>
+</ul>
+<p><strong>Further reading</strong></p>
+<ol>
+<li><a href="https://jax-ml.github.io/scaling-book/inference/">All About Transformer Inference — How To Scale Your Model</a> — the gold-standard roofline derivation for Transformers.</li>
+<li><a href="https://www.baseten.co/inference-engineering/book/">Inference Engineering</a> (Philip Kiely, Baseten Books, 2026) — Chapter 3 (Hardware).</li>
+<li><a href="https://arxiv.org/abs/2205.14135">FlashAttention paper (Dao et al., 2022)</a> — Section 2 on IO-awareness and HBM vs. SRAM.</li>
+</ol>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../post13/" class="md-footer__link md-footer__link--prev" aria-label="Previous: 13. Replication &amp; Consistency">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                13. Replication & Consistency
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <div class="ti-footpos">Post 14 of 20</div><a href="../post15/" class="md-footer__link md-footer__link--next" aria-label="Next: 15. CUDA from Zero">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                15. CUDA from Zero
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.instant", "navigation.sections", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.tabs.link"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../javascripts/mathjax.js"></script>
+      
+        <script src="https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js"></script>
+      
+    
+  </body>
+</html>

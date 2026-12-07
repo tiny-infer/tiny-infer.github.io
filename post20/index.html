@@ -1,0 +1,2085 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="A 20-post hands-on course: build, explain, and debug a distributed LLM inference engine.">
+      
+      
+      
+        <link rel="canonical" href="https://tiny-infer.github.io/post20/">
+      
+      
+        <link rel="prev" href="../post19/">
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>20. Final System Design & Interview - tiny-infer</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Source+Serif+4:300,300i,400,400i,700,700i%7CRed+Hat+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Source Serif 4";--md-code-font:"Red Hat Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../stylesheets/tiny-infer.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  <!-- Keep this study guide out of search engines; it is shared by link only. -->
+  <meta name="robots" content="noindex, nofollow">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#post-20-final-system-design-put-it-all-together-plus-a-mock-interview" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="tiny-infer" class="md-header__button md-logo" aria-label="tiny-infer" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 19v-3h8v3zm-4.5-6L2.47 7h4.24l4.96 4.95c.58.59.58 1.55 0 2.12L6.74 19H2.5z"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            tiny-infer
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              20. Final System Design & Interview
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <div class="ti-runhead" aria-hidden="true">Post 20 of 20  ·  Phase 5: Production &amp; Interviews</div><form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="tiny-infer" class="md-nav__button md-logo" aria-label="tiny-infer" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 19v-3h8v3zm-4.5-6L2.47 7h4.24l4.96 4.95c.58.59.58 1.55 0 2.12L6.74 19H2.5z"/></svg>
+
+    </a>
+    tiny-infer
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Home
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Setup (Windows, macOS, Linux)
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../labs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      How the Labs Work
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Phase 1: How One Request Works
+    
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    
+      Phase 1: How One Request Works
+    
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post01/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">1.</span>Request Lifecycle
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post02/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">2.</span>Inference by Hand
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post03/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">3.</span>Prefill, Decode & KV Cache
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Phase 2: Single-Node Engine
+    
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    
+      Phase 2: Single-Node Engine
+    
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post04/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">4.</span>HTTP, Async & Streaming
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post05/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">5.</span>Processes, Threads & GIL
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post06/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">6.</span>Queues & Continuous Batching
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post07/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">7.</span>Scheduling & Preemption
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post08/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">8.</span>PagedAttention & Prefix Cache
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post09/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">9.</span>Measuring & Prometheus
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Phase 3: Distributed Serving
+    
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    
+      Phase 3: Distributed Serving
+    
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post10/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">10.</span>Sockets, RPC & gRPC
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post11/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">11.</span>Multi-Worker & Cache Routing
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post12/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">12.</span>Failures & Stream Recovery
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post13/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">13.</span>Replication & Consistency
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Phase 4: GPUs & Scale-Out
+    
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    
+      Phase 4: GPUs & Scale-Out
+    
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post14/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">14.</span>GPU Architecture & Roofline
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post15/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">15.</span>CUDA from Zero
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post16/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">16.</span>Triton & FlashAttention
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post17/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">17.</span>Quantization & Speculative Decoding
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post18/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">18.</span>Parallelism & Disaggregation
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      Phase 5: Production & Interviews
+    
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    
+      Phase 5: Production & Interviews
+    
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../post19/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">19.</span>Docker, Kubernetes & Autoscaling
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">20.</span>Final System Design & Interview
+    
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    
+      <span class="ti-navnum">20.</span>Final System Design & Interview
+    
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-the-problem" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">1.</span>The Problem
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-intuition" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">2.</span>Intuition
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-how-it-really-works-complete-mini-infer-architecture" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">3.</span>How It Really Works: Complete mini-infer Architecture
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-math-where-it-matters-end-to-end-capacity-planning" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">4.</span>Math Where It Matters: End-to-End Capacity Planning
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-code-full-mini-infer-verification-suite" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">5.</span>Code: Full mini-infer Verification Suite
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-trade-offs-summary-across-the-whole-stack" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">6.</span>Trade-offs Summary Across the Whole Stack
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-how-real-systems-do-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">7.</span>How Real Systems Do It
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-break-it-production-failure-drill-checklist" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">8.</span>Break It: Production Failure Drill Checklist
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-exercises-mock-interview-drills" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">9.</span>Exercises (Mock Interview Drills)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="9.Exercises (Mock Interview Drills)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#easy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Easy
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#medium" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Medium
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#hard" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hard
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#challenge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Challenge
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-add-to-mini-infer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">10.</span>Add to mini-infer
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11-mock-interview-corner-5-classic-final-round-questions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">11.</span>Mock Interview Corner (5 Classic Final-Round Questions)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#12-recap" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">12.</span>Recap
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-the-problem" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">1.</span>The Problem
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-intuition" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">2.</span>Intuition
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-how-it-really-works-complete-mini-infer-architecture" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">3.</span>How It Really Works: Complete mini-infer Architecture
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-math-where-it-matters-end-to-end-capacity-planning" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">4.</span>Math Where It Matters: End-to-End Capacity Planning
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-code-full-mini-infer-verification-suite" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">5.</span>Code: Full mini-infer Verification Suite
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-trade-offs-summary-across-the-whole-stack" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">6.</span>Trade-offs Summary Across the Whole Stack
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-how-real-systems-do-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">7.</span>How Real Systems Do It
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-break-it-production-failure-drill-checklist" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">8.</span>Break It: Production Failure Drill Checklist
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-exercises-mock-interview-drills" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">9.</span>Exercises (Mock Interview Drills)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="9.Exercises (Mock Interview Drills)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#easy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Easy
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#medium" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Medium
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#hard" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hard
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#challenge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Challenge
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-add-to-mini-infer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">10.</span>Add to mini-infer
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11-mock-interview-corner-5-classic-final-round-questions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">11.</span>Mock Interview Corner (5 Classic Final-Round Questions)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#12-recap" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <span class="ti-tocnum">12.</span>Recap
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="post-20-final-system-design-put-it-all-together-plus-a-mock-interview"><span class="ti-sr">Post 20: </span>Final System Design — Put It All Together, Plus a Mock Interview<a class="headerlink" href="#post-20-final-system-design-put-it-all-together-plus-a-mock-interview" title="Permanent link">&para;</a></h1><p class="ti-meta"><span class="ti-pos">Post 20 of 20  ·  Phase 5: Production &amp; Interviews</span><span>Capstone · system design</span><span>about 14 min read</span></p>
+<h2 id="1-the-problem" class="ti-num"><span class="ti-secnum">1.</span>The Problem<a class="headerlink" href="#1-the-problem" title="Permanent link">&para;</a></h2>
+<p>You now know every single building block individually—KV cache math, async SSE streaming, the GIL, continuous batching, chunked prefill, PagedAttention, gRPC, cache-aware routing, mid-stream failover, rooflines, FlashAttention, quantization, speculative decoding, TP/PP/disaggregation, and Kubernetes.</p>
+<p>In a real <strong>AI Infrastructure System Design interview</strong> (or your first design review on the job), nobody asks <em>"What is PagedAttention?"</em> in isolation. They hand you a blank whiteboard and say:</p>
+<blockquote>
+<p><em>"Design an LLM inference platform to serve a 70B-parameter chat and coding assistant for 50,000 daily active users, peaking at 200 requests/second, with p99 TTFT ≤ 500 ms and decode speed ≥ 30 tokens/second. Walk me through the architecture, capacity math, bottlenecks, and failure modes."</em></p>
+</blockquote>
+<p>This final post puts every layer of <code>mini-infer</code> together into one coherent blueprint and runs you through a full mock interview.</p>
+<h2 id="2-intuition" class="ti-num"><span class="ti-secnum">2.</span>Intuition<a class="headerlink" href="#2-intuition" title="Permanent link">&para;</a></h2>
+<p>Think of a production LLM serving platform as <strong>five nested feedback loops</strong>, from slowest (minutes) to fastest (microseconds):</p>
+<ol>
+<li><strong>Cluster loop (minutes):</strong> Kubernetes HPA watches queue depth and scales worker pods up/down.</li>
+<li><strong>Routing loop (milliseconds):</strong> Stateless Routers inspect prefix hashes, worker queue depths, and heartbeats to pick the best worker over persistent gRPC channels—and handle mid-stream failover if a worker dies.</li>
+<li><strong>Engine scheduling loop (tens of milliseconds):</strong> Each worker's continuous-batching scheduler packs active decode tokens + chunked prefill tokens into a per-step token budget while managing paged KV blocks and prefix reuse.</li>
+<li><strong>GPU kernel loop (microseconds):</strong> CUDA Graphs replay FlashAttention, quantized GEMMs, and fused Triton kernels keeping tiles in SRAM.</li>
+<li><strong>Client stream loop (every token):</strong> Incremental UTF-8 detokenization and SSE flushing deliver words as fast as the GPU produces them.</li>
+</ol>
+<p><strong>Where this analogy stops being true:</strong></p>
+<ul>
+<li><strong>All five loops interact tightly.</strong> Changing one knob (like adding a dynamic timestamp to prompt position 0) cascades down all five loops: router prefix hits drop -&gt; worker prefill compute spikes -&gt; chunked prefill fills token budgets -&gt; queue depth climbs -&gt; HPA scrambles to autoscale!</li>
+</ul>
+<h2 id="3-how-it-really-works-complete-mini-infer-architecture" class="ti-num"><span class="ti-secnum">3.</span>How It Really Works: Complete <code>mini-infer</code> Architecture<a class="headerlink" href="#3-how-it-really-works-complete-mini-infer-architecture" title="Permanent link">&para;</a></h2>
+<pre class="mermaid"><code>flowchart TD
+    U["Clients (Web / SDK / Agents)"] --&gt;|"HTTPS + SSE (stream=true)"| LB["Edge Gateway (Auth, Rate Limits, Billing Pre-Auth)"]
+    LB --&gt; R["Stateless Router Tier (FastAPI + asyncio + UTF-8 SSE)"]
+    R &lt;--&gt;|"Soft-State Prefix Cache Directory (TTL)"| CS["Soft-State Hints &amp; Heartbeat Tracker"]
+    R --&gt;|"Streaming gRPC (HTTP/2 + Deadlines + Mid-Stream Recovery)"| W0["Worker Pod 0 (Spawn Process + EngineCore)"]
+    R --&gt;|"Streaming gRPC"| W1["Worker Pod 1 (Spawn Process + EngineCore)"]
+    subgraph InsideWorker["Inside Each GPU Worker"]
+        SC["Continuous Batching + Chunked Prefill + Preemption"] --&gt; BM["PagedAttention BlockManager + Prefix Cache"]
+        BM --&gt; MR["Model Runner (FP8/INT4 + FlashAttention + CUDA Graphs + Optional SpecDecode)"]
+    end
+    W0 --&gt; InsideWorker
+    W0 -.-&gt;|"/metrics"| P["Prometheus + Grafana + Queue-Depth HPA"]
+    W1 -.-&gt;|"/metrics"| P</code></pre>
+<p>Trace every single post of this series on that diagram:</p>
+<ul>
+<li><strong>Posts 1–3:</strong> Request lifecycle, causal attention, sampling/constrained decoding, prefill vs. decode, KV cache math.</li>
+<li><strong>Posts 4–5:</strong> FastAPI SSE + incremental UTF-8, <code>spawn</code> process isolation, <code>mmap</code> weight loading.</li>
+<li><strong>Posts 6–9:</strong> Continuous batching, chunked prefill + preemption, PagedAttention + prefix caching, open-loop p99 benchmarking + Prometheus.</li>
+<li><strong>Posts 10–13:</strong> Streaming gRPC, cache-aware routing with spillover, heartbeats/backpressure/mid-stream failover, soft-state consistency.</li>
+<li><strong>Posts 14–19:</strong> Roofline model, CUDA tiling, Triton + FlashAttention, quantization + speculative decoding, TP/PP/disaggregation, Docker + Kubernetes + HPA.</li>
+</ul>
+<h2 id="4-math-where-it-matters-end-to-end-capacity-planning" class="ti-num"><span class="ti-secnum">4.</span>Math Where It Matters: End-to-End Capacity Planning<a class="headerlink" href="#4-math-where-it-matters-end-to-end-capacity-planning" title="Permanent link">&para;</a></h2>
+<p>Let's work the exact capacity math for our whiteboard prompt:</p>
+<p><strong>Requirements:</strong></p>
+<ul>
+<li>Model: <strong>70B parameters</strong> (<span class="arithmatex">\(L = 80, n_{\text{kv}} = 8, d_{\text{head}} = 128\)</span>), quantized to <strong>FP8</strong> (weights <span class="arithmatex">\(= 70\text{ GB}\)</span>, KV cache <span class="arithmatex">\(= 1\text{ byte/element}\)</span>).</li>
+<li>Peak traffic: <span class="arithmatex">\(\lambda = 200\text{ req/s}\)</span>, average prompt <span class="arithmatex">\(N_{\text{in}} = 1{,}500\)</span> tokens (50% shared prefix cache hit -&gt; <span class="arithmatex">\(750\)</span> uncached prefill tokens), average output <span class="arithmatex">\(N_{\text{out}} = 250\)</span> tokens.</li>
+<li>SLOs: <code>p99 TTFT &lt;= 500 ms</code>, decode speed <code>&gt;= 30 tok/s</code> (<code>ITL &lt;= 33.3 ms</code>).</li>
+<li>Hardware: <strong>H100 80 GB SXM</strong> GPUs (<span class="arithmatex">\(3{,}350\text{ GB/s}\)</span> HBM BW, <span class="arithmatex">\(1{,}979\text{ TFLOP/s}\)</span> FP8 compute).</li>
+</ul>
+<p><strong>Step 1 — Pick TP size per replica:</strong></p>
+<ul>
+<li>70 GB FP8 weights barely fit on 1 × 80 GB H100 (leaving &lt;10 GB for KV cache -&gt; tiny batch size!).</li>
+<li>Use <strong><code>TP = 2</code></strong> (2 × H100 per replica): weights take <span class="arithmatex">\(35\text{ GB}\)</span> per GPU, leaving <strong>~40 GB per GPU (80 GB total)</strong> for KV cache!</li>
+</ul>
+<p><strong>Step 2 — KV cache concurrency per <code>TP = 2</code> replica:</strong></p>
+<ul>
+<li>FP8 KV bytes/token <span class="arithmatex">\(= 2 \times 80 \times 8 \times 128 \times 1 = 163{,}840\text{ bytes} = 160\text{ KiB/token}\)</span>.</li>
+<li>Average sequence length <span class="arithmatex">\(S = 1{,}500 + 250 = 1{,}750\)</span> tokens <span class="arithmatex">\(\implies 1{,}750 \times 160\text{ KiB} \approx \mathbf{280\text{ MiB/req}}\)</span>.</li>
+<li>Max concurrent requests in 80 GiB KV pool (at 80% safe watermark <span class="arithmatex">\(= 64\text{ GiB}\)</span>): <span class="arithmatex">\(64{,}000 / 280 \approx \mathbf{228\text{ concurrent requests}}\)</span> (plenty of KV headroom!).</li>
+</ul>
+<p><strong>Step 3 — Decode throughput per <code>TP = 2</code> replica (Roofline check):</strong></p>
+<ul>
+<li>Aggregate HBM bandwidth <span class="arithmatex">\(= 2 \times 3{,}350 = 6{,}700\text{ GB/s}\)</span>.</li>
+<li>At active decode batch <span class="arithmatex">\(B = 64\)</span>: KV reads <span class="arithmatex">\(= 64 \times 0.28\text{ GB} = 17.9\text{ GB}\)</span>; weight reads <span class="arithmatex">\(= 70\text{ GB}\)</span>; total <span class="arithmatex">\(= 87.9\text{ GB}\)</span>.</li>
+<li>Theoretical min decode step time <span class="arithmatex">\(\approx 87.9 / 6{,}700 = 13.1\text{ ms}\)</span>; allowing ~1.6x real-world kernel + TP <code>AllReduce</code> overhead <span class="arithmatex">\(\implies \mathbf{\sim 21\text{ ms/token}}\)</span> (<span class="arithmatex">\(\sim 47.6\text{ tok/s}\)</span> per user — comfortably beats the 30 tok/s SLO!).</li>
+<li>Replica output throughput <span class="arithmatex">\(= 64 / 0.021 \approx \mathbf{3{,}047\text{ output tok/s}}\)</span>.</li>
+</ul>
+<p><strong>Step 4 — Total replicas needed for <span class="arithmatex">\(\lambda = 200\text{ req/s}\)</span>:</strong></p>
+<ul>
+<li>Total output demand <span class="arithmatex">\(= 200 \times 250 = \mathbf{50{,}000\text{ output tok/s}}\)</span>.</li>
+<li>Replicas needed for decode <span class="arithmatex">\(= \lceil 50{,}000 / 3{,}047 \rceil = \mathbf{17\text{ replicas}}\)</span>.</li>
+<li>Add <strong>30% headroom</strong> for prefill sharing + traffic bursts + rolling deploys <span class="arithmatex">\(\implies \mathbf{22\text{ replicas}} = \mathbf{44\text{ H100 GPUs}}\)</span> (6 nodes of 8×H100, with 4 spare GPUs for failover!).</li>
+</ul>
+<p>That 4-step back-of-the-envelope calculation is <em>exact</em> senior AI infrastructure interview gold.</p>
+<h2 id="5-code-full-mini-infer-verification-suite" class="ti-num"><span class="ti-secnum">5.</span>Code: Full <code>mini-infer</code> Verification Suite<a class="headerlink" href="#5-code-full-mini-infer-verification-suite" title="Permanent link">&para;</a></h2>
+<p>Run the entire <code>mini-infer</code> test suite from the repository root to verify every layer from Post 1 through Post 19 works together:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>pytest<span class="w"> </span>-v
+</code></pre></div>
+<p>The command is the same on Windows, macOS and Linux (with your virtual environment active).</p>
+<p><strong>Observed output (last run with Python 3.14 on Windows and Python 3.12 on GitHub's Linux, macOS and Windows machines):</strong></p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>34 passed (tests/test_post01_lifecycle.py through tests/test_post19_deploy.py)
+</code></pre></div>
+<h2 id="6-trade-offs-summary-across-the-whole-stack" class="ti-num"><span class="ti-secnum">6.</span>Trade-offs Summary Across the Whole Stack<a class="headerlink" href="#6-trade-offs-summary-across-the-whole-stack" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Decision</th>
+<th style="text-align: left;">Option A</th>
+<th style="text-align: left;">Option B</th>
+<th style="text-align: left;">Rule of Thumb</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Batching</td>
+<td style="text-align: left;">Chunked prefill (colocated)</td>
+<td style="text-align: left;">P/D Disaggregation</td>
+<td style="text-align: left;">Start with chunked prefill; disaggregate once cluster &gt; 8–16 GPUs with RDMA</td>
+</tr>
+<tr>
+<td style="text-align: left;">Precision</td>
+<td style="text-align: left;">BF16</td>
+<td style="text-align: left;">FP8 / W4A16</td>
+<td style="text-align: left;">Default to FP8 on H100+; use W4A16 on smaller GPUs or single-user latency</td>
+</tr>
+<tr>
+<td style="text-align: left;">Latency boost</td>
+<td style="text-align: left;">Higher TP</td>
+<td style="text-align: left;">Speculative decoding</td>
+<td style="text-align: left;">Use TP up to NVLink boundary (2–8); add EAGLE spec-decode at low batch sizes</td>
+</tr>
+<tr>
+<td style="text-align: left;">Routing</td>
+<td style="text-align: left;">Least-loaded</td>
+<td style="text-align: left;">Cache-aware + spillover</td>
+<td style="text-align: left;">Always enable cache-aware routing with <code>max_load_skew</code> for chat/RAG/agents</td>
+</tr>
+<tr>
+<td style="text-align: left;">Consistency</td>
+<td style="text-align: left;">Strong (Raft)</td>
+<td style="text-align: left;">Soft-state TTL</td>
+<td style="text-align: left;">Soft state for routing/cache hints; strong DB out-of-band for billing/quotas</td>
+</tr>
+</tbody>
+</table>
+<h2 id="7-how-real-systems-do-it" class="ti-num"><span class="ti-secnum">7.</span>How Real Systems Do It<a class="headerlink" href="#7-how-real-systems-do-it" title="Permanent link">&para;</a></h2>
+<p>Every major production LLM serving stack—<strong>vLLM</strong>, <strong>SGLang</strong>, <strong>TensorRT-LLM</strong>, and <strong>NVIDIA Dynamo</strong>—combines the exact components you built in <code>mini-infer</code>: an async HTTP/SSE frontend, gRPC/ZMQ IPC to isolated GPU workers, continuous batching with chunked prefill, PagedAttention + prefix caching, FlashAttention + quantized/Triton kernels + CUDA Graphs, cache-aware routing, and Prometheus-driven Kubernetes autoscaling.</p>
+<h2 id="8-break-it-production-failure-drill-checklist" class="ti-num"><span class="ti-secnum">8.</span>Break It: Production Failure Drill Checklist<a class="headerlink" href="#8-break-it-production-failure-drill-checklist" title="Permanent link">&para;</a></h2>
+<p>Before launching any real LLM cluster, run these four chaos drills in staging:</p>
+<ol>
+<li><strong>Kill a worker mid-stream (<code>kill -9</code>):</strong> Verify the router detects <code>UNAVAILABLE</code> and resumes on a backup worker with zero duplicate tokens (Post 12).</li>
+<li><strong>Inject a 32K-token prompt burst:</strong> Verify <code>max_num_queued_tokens</code> admission control returns <code>503</code> cleanly without blowing up p99 TTFT or OOMing KV blocks (Posts 1, 7, 12).</li>
+<li><strong>Mutate token 0 of a system prompt:</strong> Watch prefix cache hit rate plummet on Grafana—proving your alerts catch accidental cache-busting deploys (Post 8).</li>
+<li><strong>Trigger a rolling deploy under open-loop load:</strong> Verify <code>startupProbe</code> + <code>preStop</code> + <code>terminationGracePeriodSeconds</code> drop <strong>0%</strong> of live SSE streams (Posts 9, 19).</li>
+</ol>
+<h2 id="9-exercises-mock-interview-drills" class="ti-num"><span class="ti-secnum">9.</span>Exercises (Mock Interview Drills)<a class="headerlink" href="#9-exercises-mock-interview-drills" title="Permanent link">&para;</a></h2>
+<h3 id="easy">Easy<a class="headerlink" href="#easy" title="Permanent link">&para;</a></h3>
+<p><strong>1. <em>(Conceptual)</em> Walk through the 4 steps of back-of-the-envelope GPU capacity planning for an LLM deployment.</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Look at Steps 1–4 in Section 4.</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p>(1) Choose quantization &amp; TP size so weights + KV cache fit comfortably in VRAM; (2) compute KV bytes/token and max concurrent batch size; (3) estimate decode step time via the roofline formula <code>(weights + B*KV)/HBM_BW</code> to check ITL SLO and replica tok/s; (4) divide total cluster tok/s demand by replica tok/s and add 25–30% burst/failover headroom.</p>
+</details>
+<p><strong>2. <em>(Prediction)</em> If your coding-agent product suddenly shifts from 50% prefix cache hit rate to 90% hit rate after fixing a dynamic timestamp bug, which metric improves first: TTFT or decode ITL?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Which phase does prefix caching skip?</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p><strong>TTFT</strong> drops dramatically first (skipping 90% of prompt prefill!). Decode ITL also improves slightly under heavy load because less prefill compute competes with decode chunks.</p>
+</details>
+<p><strong>3. <em>(Calculation)</em> In our Section 4 sizing, if average <code>N_out</code> doubles from 250 to 500 tokens at the same 200 req/s, roughly how many total H100 GPUs do we need?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Total output tok/s doubles from 50,000 to 100,000 tok/s.</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p>Roughly <strong>2x as many decode replicas</strong> (~44 replicas = <strong>88 H100 GPUs</strong>, or slightly more because longer sequences also slightly increase per-request KV reads).</p>
+</details>
+<h3 id="medium">Medium<a class="headerlink" href="#medium" title="Permanent link">&para;</a></h3>
+<p><strong>4. <em>(Design)</em> An interviewer asks: <em>"Our p99 ITL is 45 ms, violating our 30 ms SLO, even though our GPU utilization looks low."</em> Name three completely different root causes you would check first.</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Think of scheduling (Post 7), CPU/Python overhead (Posts 5 &amp; 15), and batch size / KV reads (Post 14).</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<ol>
+<li><strong>Unchunked long prefills</strong> stalling active decode steps (enable/tune chunked prefill).</li>
+<li><strong>CPU/Python overhead or missing CUDA Graphs</strong> adding 5–15 ms of launch/GIL jitter per step.</li>
+<li><strong>Oversized <code>max_batch_size</code> or KV cache reads</strong> pushing memory-bound decode step time past 30 ms (lower max batch size, quantize KV to FP8, or add TP).</li>
+</ol>
+</details>
+<p><strong>5. <em>(Debugging)</em> Your Prometheus dashboard shows <code>preemptions_total</code> climbing steadily at 5 preemptions/second while <code>queued_requests</code> is 0. What is misconfigured?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Why is the engine admitting requests that immediately run out of KV blocks mid-decode?</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p><code>max_num_seqs</code> (max batch size) is set too high relative to available KV blocks, or the admission watermark is missing—so the scheduler admits too many concurrent requests whose KV caches overflow VRAM mid-generation! Lower <code>max_num_seqs</code> or add an 85% KV-usage admission cap.</p>
+</details>
+<p><strong>6. <em>(Calculation)</em> You want to cut single-user decode latency of a 70B FP8 model on 2×H100 (21 ms/token) down to &lt; 10 ms/token for a VIP voice-agent tier. Name two ways to get under 10 ms/token and compare their cost.</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>More HBM bandwidth (<code>TP = 4/8</code>) vs. generating multiple tokens per weight load (speculative decoding).</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<ol>
+<li><strong>Increase TP to <code>TP = 4</code> or <code>TP = 8</code>:</strong> Doubles/quadruples aggregate HBM bandwidth (~11 ms -&gt; ~7 ms), at the cost of 2x–4x more GPUs per replica and lower efficiency.</li>
+<li><strong>Add EAGLE speculative decoding (at low batch size):</strong> Generates ~2.5–3 tokens per step -&gt; effective <strong>7–8 ms/token</strong> on the exact same 2×H100s!</li>
+</ol>
+</details>
+<h3 id="hard">Hard<a class="headerlink" href="#hard" title="Permanent link">&para;</a></h3>
+<p><strong>7. <em>(Design)</em> Your platform serves 3 models: a tiny 3B router/classifier, an 8B chat model, and a 70B reasoning model. Should you co-locate all 3 models on the same GPU pods, or run dedicated deployments per model? Defend your answer.</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Think of VRAM fragmentation, blast radius, and independent autoscaling.</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<p>Run <strong>dedicated deployments per model</strong> (each with its own HPA, TP config, and SLOs). Co-locating 3 models on the same GPU fragments VRAM, lets a 70B traffic spike starve the 3B classifier, and prevents tuning TP/FP8/batch sizes independently.</p>
+</details>
+<p><strong>8. <em>(Design)</em> How would you test a new scheduler or quantization change safely in production without risking p99 latency regressions for real users?</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Think of shadow traffic, canary rollouts, and automated open-loop regression benchmarks.</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<ol>
+<li>Run offline <strong>quality evals</strong> (coding/math/JSON accuracy) + <strong>open-loop SLO benchmarks</strong> (TTFT/ITL p99 goodput) in staging.</li>
+<li>Mirror 1–5% <strong>shadow traffic</strong> (discarding responses) to verify stability and crash rate.</li>
+<li><strong>Canary rollout</strong> to 5% of live traffic behind the Router, gating full rollout on automated Prometheus SLO alerts (zero regression in p99 TTFT, p99 ITL, and error rate).</li>
+</ol>
+</details>
+<h3 id="challenge">Challenge<a class="headerlink" href="#challenge" title="Permanent link">&para;</a></h3>
+<p><strong>9. <em>(Mock System Design)</em> Your company is launching a "Deep Research" agent where each user request triggers 15 sequential LLM calls, each reading a growing 20,000-token context and outputting 300 tokens. Design the three highest-leverage optimizations across the entire stack for this specific workload.</strong></p>
+<details class="tip">
+<summary>Hint</summary>
+<p>Growing append-only 20K context + 15 sequential turns = what is the single biggest repeated cost?</p>
+</details>
+<details class="success">
+<summary>Solution</summary>
+<ol>
+<li><strong>Prefix-cache-aware sticky routing + PagedAttention prefix caching (Posts 8, 11):</strong> Because each turn appends to the previous 20K tokens, pinning the agent session to one worker reuses &gt;90% of KV blocks across all 15 turns—cutting prefill compute by ~10x!</li>
+<li><strong>FP8 KV cache quantization + P/D disaggregation (Posts 17, 18):</strong> 20K contexts make KV memory huge; FP8 halves KV memory/bandwidth, and disaggregating prefill prevents Turn 1's massive 20K prefill from stalling Turn 2–15 decodes.</li>
+<li><strong>Resumable mid-stream failover + p99 protection (Posts 9, 12):</strong> Because 15 sequential calls amplify a 1% tail failure into a <span class="arithmatex">\(1 - 0.99^{15} = 14\%\)</span> end-to-end failure rate, strict admission control + mid-stream continuation keeps agent completion reliability &gt;99%.</li>
+</ol>
+</details>
+<h2 id="10-add-to-mini-infer" class="ti-num"><span class="ti-secnum">10.</span>Add to <code>mini-infer</code><a class="headerlink" href="#10-add-to-mini-infer" title="Permanent link">&para;</a></h2>
+<p><strong>Final milestone:</strong> Your <code>mini-infer</code> repository now contains the full 20-post Material for MkDocs study guide, core inference math, pure-NumPy Transformer + KV cache, async FastAPI SSE server, <code>spawn</code> worker pool + <code>mmap</code>, continuous batching + chunked prefill + PagedAttention + prefix caching, Prometheus + load tests, real streaming gRPC + cache-aware routing + mid-stream failover + soft-state cache directory, roofline/quantization/speculative-decoding/TP/disaggregation simulators, 5 Colab/Kaggle GPU notebooks, and Docker + Kubernetes manifests—all backed by <strong>33 passing unit tests</strong>!</p>
+<h2 id="11-mock-interview-corner-5-classic-final-round-questions" class="ti-num"><span class="ti-secnum">11.</span>Mock Interview Corner (5 Classic Final-Round Questions)<a class="headerlink" href="#11-mock-interview-corner-5-classic-final-round-questions" title="Permanent link">&para;</a></h2>
+<ol>
+<li>
+<p><strong>You have 10 minutes: design a multi-node LLM serving system for a 70B model at 200 RPS with strict TTFT and ITL SLOs.</strong> <em>(know deeply)</em></p>
+<ul>
+<li><strong>Strong answer:</strong> Clarify workload (<code>N_in</code>, <code>N_out</code>, shared prefix %, streaming, SLOs) -&gt; run the 4-step capacity math (FP8 + <code>TP=2</code> on H100s, KV concurrency, roofline decode throughput, +30% headroom) -&gt; walk through architecture (stateless FastAPI/SSE routers -&gt; Headless K8s gRPC -&gt; vLLM/SGLang workers with continuous batching, chunked prefill, PagedAttention + prefix caching) -&gt; close with failure modes (mid-stream failover, HTTP 503 backpressure, queue-depth HPA).</li>
+<li><strong>Likely follow-up:</strong> <em>Where does your design break first at 10x traffic (2,000 RPS)?</em> (Router CPU/JSON serialization -&gt; scale router replicas; prefill interference -&gt; adopt P/D disaggregation with RDMA; cold starts -&gt; pre-warmed node pools.)</li>
+</ul>
+</li>
+<li>
+<p><strong>A model's p99 TTFT doubled overnight with no code deploy. Walk me through your debugging playbook.</strong> <em>(know deeply)</em></p>
+<ul>
+<li><strong>Strong answer:</strong> Check Prometheus dashboards in order: (1) Traffic/prompt-length shift (did <code>N_in</code> jump?), (2) Prefix cache hit rate (did an upstream prompt change bust block 0?), (3) <code>kv_cache_usage_perc</code> and <code>preemptions_total</code> (are workers thrashing?), (4) Router load skew (is one hot prefix overloading one worker?), (5) Hardware/network health (ECC GPU throttling or slow IPC).</li>
+<li><strong>Likely follow-up:</strong> <em>How do you tell prefill saturation apart from KV OOM thrashing in 10 seconds?</em> (Check <code>kv_cache_usage_perc</code> and <code>preemptions_total</code>: low KV usage + growing wait queue = prefill saturation; 99% KV usage + rising preemptions = KV memory pressure.)</li>
+</ul>
+</li>
+<li>
+<p><strong>If you can only pick TWO optimizations to speed up a naive PyTorch Hugging Face <code>.generate()</code> server, which two give the biggest win?</strong> <em>(know deeply)</em></p>
+<ul>
+<li><strong>Strong answer:</strong> (1) <strong>Continuous batching + PagedAttention</strong> (eliminates padding/straggler waste and KV fragmentation, unlocking 5x–10x higher batch concurrency and throughput), and (2) <strong>FlashAttention + FP8/INT4 quantization</strong> (eliminates <span class="arithmatex">\(O(S^2)\)</span> attention HBM bottlenecks and cuts memory-bound decode bytes by 2x–4x).</li>
+<li><strong>Likely follow-up:</strong> <em>What would your 3rd pick be?</em> (Chunked prefill + prefix caching for tail latency!)</li>
+</ul>
+</li>
+<li>
+<p><strong>Explain why AI infrastructure is fundamentally different from traditional stateless web backend engineering.</strong> <em>(working knowledge)</em></p>
+<ul>
+<li><strong>Strong answer:</strong> Requests are long-lived, variable-length, and stream token-by-token; workers are heavily stateful (gigabytes of ephemeral KV caches in VRAM); compute alternates between compute-bound prefill and memory-bandwidth-bound decode; and autoscaling suffers minute-long multi-GB cold starts.</li>
+<li><strong>Likely follow-up:</strong> <em>Which classic distributed-systems ideas STILL apply unchanged?</em> (Backpressure, timeouts with jitter, soft-state TTLs, p99 observability, graceful draining, and open-loop load testing!)</li>
+</ul>
+</li>
+<li>
+<p><strong>What is one area of LLM inference you are excited to dive into next after mastering this stack?</strong> <em>(just recognise)</em></p>
+<ul>
+<li><strong>Strong answer:</strong> Pick one concrete frontier area and explain <em>why</em> it matters mathematically: e.g., <strong>Mixture-of-Experts (MoE) wide Expert Parallelism</strong> (DeepSeek-style routing and <code>AllToAll</code> load balancing), <strong>FP4 / NVFP4 Blackwell quantization</strong>, or <strong>disaggregated KV-cache pools</strong> (offloading prefix caches to shared NVMe/DRAM tiers like Mooncake/LMCache).</li>
+<li><strong>Likely follow-up:</strong> <em>How does offloading KV caches to host DRAM or NVMe compare to recomputing prefill?</em> (Compare read bandwidth from DRAM/NVMe vs. GPU prefill FLOPs/s for the sequence length!)</li>
+</ul>
+</li>
+</ol>
+<h2 id="12-recap" class="ti-num"><span class="ti-secnum">12.</span>Recap<a class="headerlink" href="#12-recap" title="Permanent link">&para;</a></h2>
+<p><strong>Key points</strong></p>
+<ul>
+<li>Always start system design with workload numbers, KV memory math, and roofline bounds before drawing boxes.</li>
+<li>Every layer of <code>mini-infer</code>—from <code>types.py</code> and causal attention up to cache-aware gRPC routing and queue-depth HPA—exists to solve one concrete bottleneck you can now measure, break, and explain from first principles.</li>
+</ul>
+<p><strong>Self-check</strong></p>
+<ul>
+<li>Can you draw the full <code>mini-infer</code> architecture from memory and explain the failure mode of every arrow?</li>
+<li>Can you complete the 4-step capacity math for a 70B model in under 3 minutes on a whiteboard?</li>
+</ul>
+<p><strong>Further reading</strong></p>
+<ol>
+<li><a href="https://www.baseten.co/inference-engineering/book/">Inference Engineering</a> (Philip Kiely, Baseten Books, 2026) — full end-to-end production reference.</li>
+<li><a href="https://jax-ml.github.io/scaling-book/inference/">All About Transformer Inference — How To Scale Your Model</a> (Austin et al., Google DeepMind, 2025) — deep mathematical scaling laws.</li>
+<li><a href="https://docs.vllm.ai/en/latest/">vLLM docs</a> and <a href="https://github.com/GeeeekExplorer/nano-vllm">nano-vllm</a> — read real production code alongside <code>mini-infer</code>.</li>
+</ol>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../post19/" class="md-footer__link md-footer__link--prev" aria-label="Previous: 19. Docker, Kubernetes &amp; Autoscaling">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                19. Docker, Kubernetes & Autoscaling
+              </div>
+            </div>
+          </a>
+        
+        
+      <div class="ti-footpos">Post 20 of 20</div></nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.instant", "navigation.sections", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.tabs.link"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../javascripts/mathjax.js"></script>
+      
+        <script src="https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js"></script>
+      
+    
+  </body>
+</html>
